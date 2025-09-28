@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>K3-55L (“K3”) – Character Sheet</title>
+<title>EotE – Character Sheet</title>
 <link href="https://db.onlinewebfonts.com/c/eccb7a74720fc377b60d6b2110530fd9?family=DejaVu+Sans+V1" rel="stylesheet">
 <link href="https://db.onlinewebfonts.com/c/a0368e2a7e883f403f0b6001b0ee7268?family=DejaVu+Sans+Bold+V1" rel="stylesheet">
 <link href="https://db.onlinewebfonts.com/c/28d82c60460b6b29bcfb1acb814ccdf4?family=DejaVu+Sans+ExtraLight" rel="stylesheet">
@@ -490,12 +490,12 @@
   </Header>
 
   <Characteristics>
-    <Brawn></Brawn>
-    <Agility></Agility>
-    <Intellect></Intellect>
-    <Cunning></Cunning>
-    <Willpower></Willpower>
-    <Presence></Presence>
+    <Brawn>2</Brawn>
+    <Agility>2</Agility>
+    <Intellect>2</Intellect>
+    <Cunning>2</Cunning>
+    <Willpower>2</Willpower>
+    <Presence>2</Presence>
   </Characteristics>
 
   <Derived>
@@ -967,8 +967,10 @@
           const statAbbr = (skillToStat && skillToStat[name]) || '';
           const statVal = statAbbr ? (ch[statAbbr] || 0) : 0;
           const rankVal = parseInt(cells[idxRank]||'0',10) || 0;
-          const prof = Math.min(statVal, rankVal);
-          const abil = Math.max(statVal, rankVal) - prof;
+          // Correct rule: start with Ability = characteristic; replace up to N with Proficiency
+          let abil = statVal;
+          const prof = Math.min(rankVal, abil);
+          abil = abil - prof;
           const parts = [];
           if (prof > 0) parts.push(`${prof} Proficiency`);
           if (abil > 0) parts.push(`${abil} Ability`);
@@ -1263,8 +1265,10 @@
         .map(([name,stat])=>{
           const rank = rankMap[name] || 0;
           const charVal = ch[stat] || 0;
-          const prof = Math.min(charVal, rank);
-          const abil = Math.max(charVal, rank) - prof;
+          // Correct rule: Ability starts at characteristic; replace up to rank with Proficiency
+          let abil = charVal;
+          const prof = Math.min(rank, abil);
+          abil = abil - prof;
           const tr = document.createElement('tr');
           tr.innerHTML = `<td>${name} <span class="muted">(${stat})</span></td><td></td>`;
           tr.lastChild.appendChild(diceFromCounts(prof, abil));
