@@ -437,10 +437,6 @@
   .editor-tab span{
     transform: rotate(180deg);
   }
-  /* Place the "New" tab below the "Edit" tab */
-  #newTab.editor-tab{
-    top: calc(8mm + 42mm);
-  }
 
   .editor-panel{
     position: fixed;
@@ -1802,6 +1798,23 @@
   const newBtn = document.getElementById('newTab');
   const ta    = document.getElementById('editorText');
 
+  // Stack "New" tab directly under "Edit" (no gap), responsive to font/resize
+  function positionNewTab(){
+    try{
+      if (!newBtn) return;
+      const tabRect = tab.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      // Compute top relative to the same positioned ancestor as #editorTab
+      // editorTab already has top: 8mm; we place New immediately below its height
+      const belowPx = (tab.offsetTop || 0) + tabRect.height;
+      newBtn.style.top = belowPx + 'px';
+      // Ensure it shares the same horizontal placement
+      newBtn.style.left = getComputedStyle(tab).left;
+    } catch(_){}
+  }
+  positionNewTab();
+  window.addEventListener('resize', positionNewTab);
+  if (document.fonts && document.fonts.ready){ document.fonts.ready.then(positionNewTab); }
   // Seed textarea with the custom fenced markdown, translated from current XML
   try{
     ta.value = xmlToCustomMarkdown(initialRoot);
@@ -1911,6 +1924,7 @@
     newBtn.addEventListener('click', () => {
       location.replace(location.pathname + location.search);
     });
+    positionNewTab();
   }
 
   // Debounced live re-render as the user types
