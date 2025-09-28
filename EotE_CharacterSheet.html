@@ -67,8 +67,9 @@
     text-align: justify;
     font-weight: 300;
   }
-  h1{ font-size: calc(18pt * var(--ui-scale)); margin: 0 0 calc(2mm * var(--ui-scale)); }
+  h1{ display: flex; font-size: calc(18pt * var(--ui-scale)); margin: 0 0 calc(2mm * var(--ui-scale)); }
   h2{
+    display: flex;
     font-size: calc(12pt * var(--ui-scale));
     letter-spacing:.02em; color:var(--muted);
     margin: 0 0 calc(3mm * var(--ui-scale));
@@ -1207,9 +1208,10 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     const head=document.createElement('header'); head.className='card';
     if (el && el.tagName) head.dataset.section = el.tagName;
     const h1=document.createElement('h1');
-    const titleText = text(el.querySelector(':scope > Title'));
+    const sourceTitleText = text(el.querySelector(':scope > Title'));
+    const titleText = /^_/.test(sourceTitleText) ? 'EotE – Character Sheet' : sourceTitleText
     h1.innerHTML = md2html(titleText);
-    document.title = titleText || 'EotE – Character Sheet';
+    document.title = titleText;
     head.appendChild(h1);
     const sub=document.createElement('div'); sub.className='subhead';
     sub.appendChild(pill('Species', md2html(text(el.querySelector(':scope > Species')))));
