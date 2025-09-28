@@ -1063,7 +1063,9 @@
     const head=document.createElement('header'); head.className='card';
     if (el && el.tagName) head.dataset.section = el.tagName;
     const h1=document.createElement('h1');
-    h1.innerHTML = md2html(text(el.querySelector(':scope > Title')));
+    const titleText = text(el.querySelector(':scope > Title'));
+    h1.innerHTML = md2html(titleText);
+    document.title = titleText || 'EotE – Character Sheet';
     head.appendChild(h1);
     const sub=document.createElement('div'); sub.className='subhead';
     sub.appendChild(pill('Species', md2html(text(el.querySelector(':scope > Species')))));
