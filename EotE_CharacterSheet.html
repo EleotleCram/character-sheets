@@ -437,6 +437,10 @@
   .editor-tab span{
     transform: rotate(180deg);
   }
+  /* Place the "New" tab below the "Edit" tab */
+  #newTab.editor-tab{
+    top: calc(8mm + 42mm);
+  }
 
   .editor-panel{
     position: fixed;
@@ -586,6 +590,7 @@
 <!-- Editor UI -->
 <div class="editor-panel" id="editorPanel" aria-hidden="true">
   <div class="editor-tab" id="editorTab"><span>Edit</span></div>
+  <div class="editor-tab" id="newTab"><span>New</span></div>
   <textarea id="editorText" spellcheck="false"></textarea>
 </div>
 
@@ -1794,6 +1799,7 @@
   const tab   = document.getElementById('editorTab');
   const panel = document.getElementById('editorPanel');
   const wrap  = document.querySelector('.wrap');
+  const newBtn = document.getElementById('newTab');
   const ta    = document.getElementById('editorText');
 
   // Seed textarea with the custom fenced markdown, translated from current XML
@@ -1900,6 +1906,12 @@
   tab.addEventListener('click', () => {
     if (panel.classList.contains('open')) closePanel(); else openPanel();
   });
+  // "New" → reload page without hash (fresh sheet)
+  if (newBtn){
+    newBtn.addEventListener('click', () => {
+      location.replace(location.pathname + location.search);
+    });
+  }
 
   // Debounced live re-render as the user types
   let tId = null;
