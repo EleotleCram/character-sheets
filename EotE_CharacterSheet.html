@@ -1987,6 +1987,13 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
 
   let closedPanelAutoRightMarginPx;
   function openPanel(){
+    // If the panel is already open (e.g., switching Help ↔ Edit),
+    // do NOT resnapshot or touch wrap margins; just ensure aria state.
+    if (panel.classList.contains('open')){
+      panel.setAttribute('aria-hidden','false');
+      return;
+    }
+
     // 1) replace auto with current px (compensated), for exactly one frame
     wrap.style.marginLeft  = 'auto';
     // 1) snapshot the centered 'auto' right margin in px while the panel is still closed
