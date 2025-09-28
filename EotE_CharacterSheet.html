@@ -437,6 +437,10 @@
   .editor-tab span{
     transform: rotate(180deg);
   }
+  .editor-tab.active span{
+    font-weight: 700;
+    font-family:"DejaVu Sans Bold V1","DejaVu Sans V1",sans-serif;
+  }
 
   .editor-panel{
     position: fixed;
@@ -1972,6 +1976,12 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     wrap.addEventListener('transitionend', onWrapTransitionEnd);
   }
 
+  // Mark which side tab is active (bold text)
+  function markActive(which){
+    if (tab) tab.classList.toggle('active', which === 'edit');
+    if (helpBtn) helpBtn.classList.toggle('active', which === 'help');
+  }
+
   let closedPanelAutoRightMarginPx;
   function openPanel(){
     // 1) replace auto with current px (compensated), for exactly one frame
@@ -1989,6 +1999,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   }
   function closePanel(){
     const targetPx = closedPanelAutoRightMarginPx;
+    markActive(null);
 
     // 2) start BOTH animations together
     //    - wrap animates margin-right back to the centered px snapshot
@@ -2030,12 +2041,14 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     if (helpPane) helpPane.style.display = 'none';
     if (ta) ta.style.display = 'block';
     openPanel();
+    markActive('edit');
     try{ ta.focus(); }catch(_){}
   }
   function showHelp(){
     if (ta) ta.style.display = 'none';
     if (helpPane) helpPane.style.display = 'block';
     openPanel();
+    markActive('help');
   }
   function isHelpVisible(){
     return helpPane && getComputedStyle(helpPane).display !== 'none';
