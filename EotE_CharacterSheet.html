@@ -643,6 +643,7 @@
   <div class="editor-tab" id="newTab"><span>New</span></div>
   <textarea id="editorText" spellcheck="false"></textarea>
   <div class="editor-tab" id="helpTab"><span>Help</span></div>
+  <div class="editor-tab" id="printTab"><span>Print</span></div>
   <div id="helpContent" class="help-pane" aria-label="Help">
     <h2>Edge of the Empire Character Sheet – Help</h2>
     <p>This is a printable character sheet with a built-in editor. Click <b>Edit</b> to change the content; the page updates live. Click <b>Help</b> to come back here.</p>
@@ -1942,22 +1943,24 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   const wrap  = document.querySelector('.wrap');
   const newBtn = document.getElementById('newTab');
   const helpBtn = document.getElementById('helpTab');
+  const printBtn = document.getElementById('printTab');
   const ta    = document.getElementById('editorText');
   const helpPane = document.getElementById('helpContent');
 
   // Stack side tabs vertically: Edit → New → Help (no gaps), responsive to size/font
   function positionSideTabs(){
     try{
+      const all = [tab, newBtn, helpBtn, printBtn].filter(Boolean);
+      if (!all.length) return;
       const baseTop = tab.offsetTop || 0;
-      const tabH = tab.getBoundingClientRect().height || 0;
-      if (newBtn){
-        newBtn.style.top = (baseTop + tabH) + 'px';
-        newBtn.style.left = getComputedStyle(tab).left;
-      }
-      if (helpBtn){
-        const newH = newBtn ? (newBtn.getBoundingClientRect().height || 0) : 0;
-        helpBtn.style.top = (baseTop + tabH + newH) + 'px';
-        helpBtn.style.left = getComputedStyle(tab).left;
+      const left = getComputedStyle(tab).left;
+      let top = baseTop;
+      for (let i = 1; i < all.length; i++){
+        const prev = all[i - 1];
+        const prevH = prev.getBoundingClientRect().height || 0;
+        top += prevH;
+        all[i].style.top = top + 'px';
+        all[i].style.left = left;
       }
     } catch(_){}
   }
@@ -2112,6 +2115,12 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       location.assign(location.pathname + location.search);
     });
     positionSideTabs();
+  }
+  // Print → open native print dialog
+  if (printBtn){
+    printBtn.addEventListener('click', () => {
+      window.print();
+    });
   }
   // Help → open panel showing help (toggle off if already showing)
   if (helpBtn){
