@@ -1922,7 +1922,10 @@
   // "New" → reload page without hash (fresh sheet)
   if (newBtn){
     newBtn.addEventListener('click', () => {
-      location.replace(location.pathname + location.search);
+      // Preserve current URL (with hash) in history so Back returns to it
+      try{ history.pushState(null, '', location.href); }catch(_){}
+      // Navigate to base URL without hash
+      location.assign(location.pathname + location.search);
     });
     positionNewTab();
   }
