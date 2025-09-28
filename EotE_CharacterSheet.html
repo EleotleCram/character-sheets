@@ -470,6 +470,21 @@
     text-wrap: wrap;
   }
 
+  /* Help pane (shares the editor panel; toggled vs textarea) */
+  .help-pane{
+    position:absolute;
+    inset: 0;
+    overflow:auto;
+    padding: 12px 14px 18px;
+    font: 12pt/1.45 "DejaVu Sans V1", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: #fff;
+    display:none;
+  }
+  .help-pane h2{ margin: 0 0 8px; font-size: 14pt; }
+  .help-pane h3{ margin: 14px 0 6px; font-size: 11pt; text-transform:uppercase; color:var(--muted); letter-spacing:.02em; }
+  .help-pane p{ margin: 6px 0; }
+  .help-pane code{ font-family: "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 90%; }
+  .help-pane ul{ margin: 6px 0 8px 1.25em; }
   /* Don’t print editor chrome */
   @media print{
     .editor-tab, .editor-panel{ display:none !important; }
@@ -588,6 +603,40 @@
   <div class="editor-tab" id="editorTab"><span>Edit</span></div>
   <div class="editor-tab" id="newTab"><span>New</span></div>
   <textarea id="editorText" spellcheck="false"></textarea>
+  <div class="editor-tab" id="helpTab"><span>Help</span></div>
+  <div id="helpContent" class="help-pane" aria-label="Help">
+    <h2>Character Sheet – Help</h2>
+    <p>This sheet is driven by a simple source block that you can edit via the <b>Edit</b> tab. The right-hand panel shows either the editor or this help.</p>
+    <h3>Editing Basics</h3>
+    <ul>
+      <li>Sections map to XML-like tags: <code>&lt;Header&gt;</code>, <code>&lt;Skills&gt;</code>, <code>&lt;Gear&gt;</code>, etc.</li>
+      <li><b>Header</b>, <b>Characteristics</b>, and <b>Derived</b> are <i>Key: Value</i> fields.</li>
+      <li>Other sections are <b>verbatim</b> text. Tables use pipes (<code>|</code>), lists use <code>*</code>.</li>
+      <li>Blank lines are preserved via <code>____</code> (four+ underscores) inside the editor.</li>
+      <li>“<code>D12</code>” and “<code>D8</code>” in text render as dice icons.</li>
+    </ul>
+    <h3>Skills Table</h3>
+    <ul>
+      <li>Inside <code>&lt;Skills&gt;</code> write a table with columns: <b>Skill | Career | Rank</b>.</li>
+      <li>On render, the sheet appends <b>Stat</b> and a visual <b>Dice Pool</b> at the end.</li>
+      <li>Dice rule: start with Ability = linked characteristic; replace up to <i>Rank</i> with Proficiency.</li>
+      <li>When editing, those derived columns are stripped back out automatically.</li>
+    </ul>
+    <h3>Derived Stats</h3>
+    <ul>
+      <li>Wounds/Strain totals show as “<i>__ of N</i>” where <code>N = 10 + Stat + Talent</code>. If you type new totals, talent deltas adjust.</li>
+      <li>Gear text like “<code>+1 soak</code>” contributes to the Soak breakdown.</li>
+    </ul>
+    <h3>Narrow Skill Inserts</h3>
+    <ul>
+      <li>Two slim cards list any skills not in your main table, with computed dice pools.</li>
+    </ul>
+    <h3>URL &amp; New</h3>
+    <ul>
+      <li>Your edits are encoded in the URL hash (share the link!).</li>
+      <li><b>New</b> starts a fresh sheet (pushes the current URL into history first so Back returns).</li>
+    </ul>
+  </div>
 </div>
 
 <script>
@@ -1796,25 +1845,29 @@
   const panel = document.getElementById('editorPanel');
   const wrap  = document.querySelector('.wrap');
   const newBtn = document.getElementById('newTab');
+  const helpBtn = document.getElementById('helpTab');
   const ta    = document.getElementById('editorText');
+  const helpPane = document.getElementById('helpContent');
 
-  // Stack "New" tab directly under "Edit" (no gap), responsive to font/resize
-  function positionNewTab(){
+  // Stack side tabs vertically: Edit → New → Help (no gaps), responsive to size/font
+  function positionSideTabs(){
     try{
-      if (!newBtn) return;
-      const tabRect = tab.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      // Compute top relative to the same positioned ancestor as #editorTab
-      // editorTab already has top: 8mm; we place New immediately below its height
-      const belowPx = (tab.offsetTop || 0) + tabRect.height;
-      newBtn.style.top = belowPx + 'px';
-      // Ensure it shares the same horizontal placement
-      newBtn.style.left = getComputedStyle(tab).left;
+      const baseTop = tab.offsetTop || 0;
+      const tabH = tab.getBoundingClientRect().height || 0;
+      if (newBtn){
+        newBtn.style.top = (baseTop + tabH) + 'px';
+        newBtn.style.left = getComputedStyle(tab).left;
+      }
+      if (helpBtn){
+        const newH = newBtn ? (newBtn.getBoundingClientRect().height || 0) : 0;
+        helpBtn.style.top = (baseTop + tabH + newH) + 'px';
+        helpBtn.style.left = getComputedStyle(tab).left;
+      }
     } catch(_){}
   }
-  positionNewTab();
-  window.addEventListener('resize', positionNewTab);
-  if (document.fonts && document.fonts.ready){ document.fonts.ready.then(positionNewTab); }
+  positionSideTabs();
+  window.addEventListener('resize', positionSideTabs);
+  if (document.fonts && document.fonts.ready){ document.fonts.ready.then(positionSideTabs); }
   // Seed textarea with the custom fenced markdown, translated from current XML
   try{
     ta.value = xmlToCustomMarkdown(initialRoot);
@@ -1876,7 +1929,6 @@
 
     panel.classList.add('open');
     panel.setAttribute('aria-hidden','false');
-    ta.focus();
   }
   function closePanel(){
     const targetPx = closedPanelAutoRightMarginPx;
@@ -1916,8 +1968,28 @@
     panel.addEventListener('transitionend', onPanelEnd);
   }
 
+  // Toggle which pane is visible in the editor panel
+  function showEditor(){
+    if (helpPane) helpPane.style.display = 'none';
+    if (ta) ta.style.display = 'block';
+    openPanel();
+    try{ ta.focus(); }catch(_){}
+  }
+  function showHelp(){
+    if (ta) ta.style.display = 'none';
+    if (helpPane) helpPane.style.display = 'block';
+    openPanel();
+  }
+  function isHelpVisible(){
+    return helpPane && getComputedStyle(helpPane).display !== 'none';
+  }
+
   tab.addEventListener('click', () => {
-    if (panel.classList.contains('open')) closePanel(); else openPanel();
+    if (panel.classList.contains('open') && ta && getComputedStyle(ta).display !== 'none'){
+      closePanel();
+    } else {
+      showEditor();
+    }
   });
   // "New" → reload page without hash (fresh sheet)
   if (newBtn){
@@ -1927,7 +1999,14 @@
       // Navigate to base URL without hash
       location.assign(location.pathname + location.search);
     });
-    positionNewTab();
+    positionSideTabs();
+  }
+  // Help → open panel showing help (toggle off if already showing)
+  if (helpBtn){
+    helpBtn.addEventListener('click', () => {
+      if (panel.classList.contains('open') && isHelpVisible()){ closePanel(); } else { showHelp(); }
+    });
+    positionSideTabs();
   }
 
   // Debounced live re-render as the user types
