@@ -573,6 +573,47 @@
     .editor-tab, .editor-panel{ display:none !important; }
   }
 </style>
+<style>
+  /* --- Images tab (MVP) --- */
+  .images-pane{
+    position:absolute;
+    inset:0;
+    display:none;
+    background:#fff;
+    overflow:auto; /* vertical scroll */
+    padding: 10px;
+    box-sizing:border-box;
+  }
+  .images-strip{ overflow:auto; width:100%; }
+  .images-strip::after{ content:""; display:block; clear:both; }
+  .image-tile, .add-tile{
+    float:left;
+    width: 154px;
+    min-height: 154px;
+    margin: 6px;
+    border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    border-radius: 8px;
+    background:#fff;
+    box-sizing:border-box;
+    position:relative;
+  }
+  .add-tile{ display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; cursor:pointer; }
+  .add-tile .plus{ font-size:48px; line-height:1; margin-bottom:6px; }
+  .add-tile .label{ font-size:11pt; color:var(--muted); padding:0 6px 6px; }
+  .image-tile img{ display:block; max-width:100%; max-height:120px; margin:8px auto 22px; object-fit:contain; }
+  .tile-badge{
+    position:absolute; top:4px; left:6px; font-size:9pt;
+    background:#fff; border:1px solid var(--line); border-radius:999px; padding:1px 6px; display:none;
+  }
+  .image-tile.inuse .tile-badge{ display:inline-block; }
+  .tile-ctrl{ position:absolute; opacity:0; transition:opacity 120ms ease-out; user-select:none; }
+  .image-tile:hover .tile-ctrl{ opacity:1; }
+  .ctrl-trash{ top:4px; right:6px; cursor:pointer; }
+  .ctrl-copy{ bottom:4px; left:6px; cursor:pointer; }
+  /* Toast */
+  #toast{ position:fixed; z-index:10004; left:50%; transform:translateX(-50%); bottom:16px; background:#111; color:#fff; padding:8px 12px; border-radius:6px; font:12pt/1.2 "DejaVu Sans V1",system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif; opacity:0; pointer-events:none; transition:opacity 160ms ease-out; }
+  #toast.show{ opacity:0.95; }
+</style>
 </head>
 <body>
 
@@ -715,6 +756,7 @@
 <div class="editor-panel" id="editorPanel" aria-hidden="true">
   <div class="editor-tab" id="editorTab"><span>Edit</span></div>
   <div class="editor-tab" id="newTab"><span>New</span></div>
+  <div class="editor-tab" id="imagesTab"><span>Images</span></div>
   <textarea id="editorText" spellcheck="false"></textarea>
   <div class="editor-tab" id="helpTab"><span>Help</span></div>
   <div class="editor-tab" id="printTab"><span>Print</span></div>
@@ -809,6 +851,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   </div>
 </div>
 
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>
 (function(){
   const $ = sel => document.querySelector(sel);
@@ -2105,13 +2148,14 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   const newBtn = document.getElementById('newTab');
   const helpBtn = document.getElementById('helpTab');
   const printBtn = document.getElementById('printTab');
+  const imagesBtn = document.getElementById('imagesTab');
   const ta    = document.getElementById('editorText');
   const helpPane = document.getElementById('helpContent');
 
   // Stack side tabs vertically: Edit → New → Help (no gaps), responsive to size/font
   function positionSideTabs(){
     try{
-      const all = [tab, newBtn, helpBtn, printBtn].filter(Boolean);
+      const all = [tab, newBtn, imagesBtn, helpBtn, printBtn].filter(Boolean);
       if (!all.length) return;
       const baseTop = tab.offsetTop || 0;
       const left = getComputedStyle(tab).left;
@@ -2179,6 +2223,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   function markActive(which){
     if (tab) tab.classList.toggle('active', which === 'edit');
     if (helpBtn) helpBtn.classList.toggle('active', which === 'help');
+    if (imagesBtn) imagesBtn.classList.toggle('active', which === 'images');
   }
 
   let closedPanelAutoRightMarginPx;
@@ -2245,6 +2290,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // Toggle which pane is visible in the editor panel
   function showEditor(){
     if (helpPane) helpPane.style.display = 'none';
+    if (window.__imagesPane) window.__imagesPane.style.display = 'none';
     if (ta) ta.style.display = 'block';
     openPanel();
     markActive('edit');
@@ -2274,6 +2320,17 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       try{ history.pushState(null, '', location.href); }catch(_){}
       // Navigate to base URL without hash
       location.assign(location.pathname + location.search);
+    });
+    positionSideTabs();
+  }
+  // Images → open panel showing images (toggle off if already showing)
+  if (imagesBtn){
+    imagesBtn.addEventListener('click', () => {
+      if (panel.classList.contains('open') && window.__imagesPane && getComputedStyle(window.__imagesPane).display !== 'none'){
+        closePanel();
+      } else {
+        showImages();
+      }
     });
     positionSideTabs();
   }
@@ -2336,6 +2393,281 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     ta.value = decoded;
     __allowCaretSync = true; // user-triggered navigation: allow scroll sync
     doRenderFromEditor();
+  });
+
+  // ===== Images tab: storage + UI (MVP) =====================================
+  // Global pane handle (scoped to IIFE but hung on window for tiny cross-calls)
+  window.__imagesPane = null;
+  function ensureImagesPane(){
+    if (window.__imagesPane) return window.__imagesPane;
+    const pane = document.createElement('div');
+    pane.id = 'imagesPane';
+    pane.className = 'images-pane';
+    pane.innerHTML = `<div class="images-strip" id="imagesStrip"></div>`;
+    panel.appendChild(pane);
+    window.__imagesPane = pane;
+    return pane;
+  }
+  function showImages(){
+    ensureImagesPane();
+    if (ta) ta.style.display = 'none';
+    if (helpPane) helpPane.style.display = 'none';
+    window.__imagesPane.style.display = 'block';
+    openPanel();
+    markActive('images');
+    refreshImagesUI();
+  }
+
+  // IndexedDB helpers
+  const DB_NAME = 'eote-images';
+  const STORE = 'images';
+  const SOFT_LIMIT_BYTES = 10 * 1024 * 1024; // 10 MB
+  let __dbPromise = null;
+  function openDB(){
+    if (__dbPromise) return __dbPromise;
+    __dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)){
+          const os = db.createObjectStore(STORE, { keyPath: 'id' });
+          os.createIndex('lastUsed', 'lastUsed', { unique:false });
+          os.createIndex('addedAt', 'addedAt', { unique:false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return __dbPromise;
+  }
+  function tx(mode='readonly'){
+    return openDB().then(db => db.transaction(STORE, mode).objectStore(STORE));
+  }
+  async function getAllImages(){
+    const store = await tx('readonly');
+    return new Promise((resolve, reject) => {
+      const r = store.getAll();
+      r.onsuccess = () => resolve(r.result || []);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function getImage(id){
+    const store = await tx('readonly');
+    return new Promise((resolve, reject) => {
+      const r = store.get(id);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function putImage(rec){
+    const store = await tx('readwrite');
+    return new Promise((resolve, reject) => {
+      const r = store.put(rec);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function deleteImage(id){
+    const store = await tx('readwrite');
+    return new Promise((resolve, reject) => {
+      const r = store.delete(id);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  // Utilities
+  async function sha256HexOfBlob(blob){
+    const ab = await blob.arrayBuffer();
+    const buf = await crypto.subtle.digest('SHA-256', ab);
+    const bytes = new Uint8Array(buf);
+    let hex = '';
+    for (let i=0;i<bytes.length;i++) hex += bytes[i].toString(16).padStart(2,'0');
+    return { hex, bytesLen: ab.byteLength };
+  }
+  function blobToImage(blob){
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+  async function makeThumb(blob){
+    const img = await blobToImage(blob);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const max = 256;
+    let tw = w, th = h;
+    if (w >= h){
+      if (w > max){ tw = max; th = Math.round(h * (max / w)); }
+    } else {
+      if (h > max){ th = max; tw = Math.round(w * (max / h)); }
+    }
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, tw);
+    c.height = Math.max(1, th);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise(res => c.toBlob(res, 'image/png', 0.9));
+    return { thumb: out, tw: c.width, th: c.height, w, h };
+  }
+  function bytesToHuman(n){
+    if (n >= 1024*1024) return (n/(1024*1024)).toFixed(1) + ' MB';
+    if (n >= 1024) return (n/1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function toast(msg, ms=1400){
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> toastEl.classList.remove('show'), ms);
+  }
+  function usageCountFor(hex){
+    try{
+      const re = new RegExp(`cid:sha256-${hex}\\b`, 'g');
+      const m = (ta.value || '').match(re);
+      return m ? m.length : 0;
+    } catch(_){ return 0; }
+  }
+  async function touchLastUsed(id){
+    const rec = await getImage(id);
+    if (!rec) return;
+    rec.lastUsed = Date.now();
+    await putImage(rec);
+  }
+
+  // UI
+  function imageTileHTML(rec){
+    const n = usageCountFor(rec.id);
+    const inuse = n > 0;
+    const src = URL.createObjectURL(rec.thumb || rec.blob);
+    return `
+      <div class="image-tile ${inuse ? 'inuse' : ''}" data-id="${rec.id}">
+        <div class="tile-badge"${inuse ? '' : ' style="display:none"'}>In use (${n})</div>
+        <div class="tile-ctrl ctrl-trash" title="Delete" aria-label="Delete">🗑</div>
+        <img alt="${rec.id}" src="${src}">
+        <div class="tile-ctrl ctrl-copy" title="Copy Markdown" aria-label="Copy">⧉</div>
+      </div>
+    `;
+  }
+  function addTileHTML(){
+    return `
+      <div class="add-tile" id="addImageTile" title="Add image">
+        <div class="plus">➕</div>
+        <div class="label">Add image — stored in this browser</div>
+      </div>
+    `;
+  }
+  async function refreshImagesUI(){
+    try{
+      ensureImagesPane();
+      const strip = document.getElementById('imagesStrip');
+      if (!strip) return;
+      const all = await getAllImages();
+      all.sort((a,b)=>{
+        const luA = a.lastUsed || 0, luB = b.lastUsed || 0;
+        if (luA !== luB) return luB - luA;
+        const aa = a.addedAt || 0, ab = b.addedAt || 0;
+        return ab - aa;
+      });
+      strip.innerHTML = addTileHTML() + all.map(imageTileHTML).join('');
+      wireImagesUI();
+    } catch(e){
+      console.warn('[images] refresh failed:', e);
+    }
+  }
+  function wireImagesUI(){
+    const strip = document.getElementById('imagesStrip');
+    if (!strip) return;
+    const add = document.getElementById('addImageTile');
+    if (add){
+      add.onclick = async () => {
+        try{
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.multiple = false;
+          input.click();
+          input.onchange = async () => {
+            const file = (input.files && input.files[0]) || null;
+            if (!file) return;
+            if (file.size > SOFT_LIMIT_BYTES){
+              alert(`That file is too large (${bytesToHuman(file.size)}). The soft limit is ${bytesToHuman(SOFT_LIMIT_BYTES)}.`);
+              return;
+            }
+            const { hex, bytesLen } = await sha256HexOfBlob(file);
+            const id = hex;
+            const existing = await getImage(id);
+            if (existing){
+              toast('Image already added');
+              return;
+            }
+            const { thumb, tw, th, w, h } = await makeThumb(file);
+            const rec = { id, blob:file, mime:(file.type||'application/octet-stream'), bytes:bytesLen, w, h, addedAt:Date.now(), lastUsed:0, thumb, tw, th };
+            await putImage(rec);
+            toast('Image added');
+            refreshImagesUI();
+          };
+        } catch(e){
+          console.warn('[images] add failed:', e);
+        }
+      };
+    }
+    strip.addEventListener('click', async (ev) => {
+      const target = ev.target;
+      const tile = target.closest('.image-tile');
+      if (!tile) return;
+      const id = tile.getAttribute('data-id');
+      if (!id) return;
+      if (target.classList.contains('ctrl-copy')){
+        ev.stopPropagation();
+        const md = `![alt](cid:sha256-${id})`;
+        try{
+          await navigator.clipboard.writeText(md);
+          toast('Markdown copied');
+          await touchLastUsed(id);
+          refreshImagesUI();
+        } catch(_){
+          alert('Failed to copy to clipboard.');
+        }
+      } else if (target.classList.contains('ctrl-trash')){
+        ev.stopPropagation();
+        const n = usageCountFor(id);
+        if (n > 0){
+          const ok = confirm(`This image is referenced ${n} time(s). Delete anyway?`);
+          if (!ok) return;
+        }
+        try{
+          await deleteImage(id);
+          toast('Image deleted');
+          refreshImagesUI();
+        } catch(_){
+          alert('Failed to delete image.');
+        }
+      }
+    });
+  }
+  // Live-update usage badges on editor input
+  ta.addEventListener('input', () => {
+    const strip = document.getElementById('imagesStrip');
+    if (!strip) return;
+    strip.querySelectorAll('.image-tile').forEach(tile => {
+      const id = tile.getAttribute('data-id');
+      const n = usageCountFor(id);
+      const badge = tile.querySelector('.tile-badge');
+      if (n > 0){
+        tile.classList.add('inuse');
+        if (badge){ badge.style.display = 'inline-block'; badge.textContent = `In use (${n})`; }
+      } else {
+        tile.classList.remove('inuse');
+        if (badge){ badge.style.display = 'none'; }
+      }
+    });
   });
 
 })();
