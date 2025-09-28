@@ -956,8 +956,8 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // Maintain stable talent deltas that adjust when user edits totals directly.
   // Displayed totals are always: 10 + CurrentStat + TalentDelta
   function ensureTalentDeltas(root){
-    if (!window.__talentDeltas){ window.__talentDeltas = { wound:0, strain:0 }; }
-    if (!window.__lastXmlTotals){ window.__lastXmlTotals = { wounds:null, strain:null }; }
+    if (!window.__talentDeltas){ window.__talentDeltas = { wound:0, strain:0, soak:0 }; }
+    if (!window.__lastXmlTotals){ window.__lastXmlTotals = { wounds:null, strain:null, soak:null }; }
     const getInt = (sel, d=0) => {
       const el = root.querySelector(sel);
       if (!el) return d;
@@ -968,18 +968,26 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     const willpower = getInt('Characteristics > Willpower', 0);
     const xmlWounds = getInt('Derived > Wounds', 10 + brawn);
     const xmlStrain = getInt('Derived > Strain', 10 + willpower);
+    // Soak base = Brawn + armorSoak parsed from Gear
+    const gearText = String(root.querySelector('Gear')?.textContent || '');
+    const armorSoak = (gearText.match(/\+(\d+)\s*soak/ig)||[])
+      .map(s=>parseInt(s.replace(/[^0-9]/g,''),10)||0).reduce((a,b)=>a+b,0);
+    const soakBase  = brawn + armorSoak;
+    const xmlSoak   = getInt('Derived > Soak', soakBase);
 
     // On first run, initialize deltas from current XML totals.
-    if (window.__lastXmlTotals.wounds === null && window.__lastXmlTotals.strain === null){
+    if (window.__lastXmlTotals.wounds === null && window.__lastXmlTotals.strain === null && window.__lastXmlTotals.soak === null){
       window.__talentDeltas.wound  = Math.max(0, xmlWounds - (10 + brawn));
       window.__talentDeltas.strain = Math.max(0, xmlStrain - (10 + willpower));
-      window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain };
+      window.__talentDeltas.soak   = Math.max(0, xmlSoak - soakBase);
+      window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain, soak: xmlSoak };
       return;
     }
 
     // Detect direct edits to totals by comparing to last seen XML totals.
     const userEditedWounds = (window.__lastXmlTotals.wounds !== xmlWounds);
     const userEditedStrain = (window.__lastXmlTotals.strain !== xmlStrain);
+    const userEditedSoak   = (window.__lastXmlTotals.soak   !== xmlSoak);
 
     if (userEditedWounds){
       // Adopt new wounds total → update wound delta against CURRENT brawn
@@ -991,9 +999,14 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       const newDelta = xmlStrain - (10 + willpower);
       window.__talentDeltas.strain = Math.max(0, newDelta);
     }
+    if (userEditedSoak){
+      // Adopt new soak total → update soak delta against CURRENT (brawn + armorSoak)
+      const newDelta = xmlSoak - soakBase;
+      window.__talentDeltas.soak = Math.max(0, newDelta);
+    }
 
     // Update last seen XML totals for next comparison
-    window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain };
+    window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain, soak: xmlSoak };
   }
 
   const app = document.getElementById('app');
@@ -1322,23 +1335,23 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     // pull from source
     const brawn     = num(document.querySelector('CharacterSheet > Characteristics > Brawn')?.textContent, 0);
     const willpower = num(document.querySelector('CharacterSheet > Characteristics > Willpower')?.textContent, 0);
-    const soakTotal   = num(D('Soak'));
-    // Dynamic totals: 10 + current stat + stable talent delta
-    const deltas = (window.__talentDeltas || { wound:0, strain:0 });
-    const woundsBase   = 10 + brawn;
-    const strainBase   = 10 + willpower;
-    const woundsTotal  = woundsBase  + (deltas.wound  || 0);
-    const strainTotal  = strainBase  + (deltas.strain || 0);
-    const defR        = num(D('DefenseRanged'), 0);
-    const defM        = num(D('DefenseMelee'), 0);
-
     // armor soak from Gear (+N soak)
     const gearText = text(document.querySelector('CharacterSheet > Gear'));
     const armorSoak = (gearText.match(/\+(\d+)\s*soak/ig)||[])
       .map(s=>num(s.replace(/[^0-9]/g,''),0)).reduce((a,b)=>a+b,0);
+    // Dynamic totals: 10 + current stat + stable talent delta (and Soak base + delta)
+    const deltas = (window.__talentDeltas || { wound:0, strain:0, soak:0 });
+    const woundsBase   = 10 + brawn;
+    const strainBase   = 10 + willpower;
+    const woundsTotal  = woundsBase  + (deltas.wound  || 0);
+    const strainTotal  = strainBase  + (deltas.strain || 0);
+    const soakBase     = brawn + armorSoak;
+    const soakTotal    = soakBase + (deltas.soak || 0);
+    const defR        = num(D('DefenseRanged'), 0);
+    const defM        = num(D('DefenseMelee'), 0);
 
     // talent deltas by difference
-    const soakTalent   = Math.max(0, soakTotal - (brawn + armorSoak));
+    const soakTalent   = Math.max(0, (deltas.soak || 0));
     const woundTalent  = Math.max(0, (deltas.wound  || 0));
     const strainTalent = Math.max(0, (deltas.strain || 0));
 
