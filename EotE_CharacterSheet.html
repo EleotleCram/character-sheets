@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>K3-55L (“K3”) – Character Sheet</title>
+<link href="https://db.onlinewebfonts.com/c/eccb7a74720fc377b60d6b2110530fd9?family=DejaVu+Sans+V1" rel="stylesheet">
+<link href="https://db.onlinewebfonts.com/c/a0368e2a7e883f403f0b6001b0ee7268?family=DejaVu+Sans+Bold+V1" rel="stylesheet">
+<link href="https://db.onlinewebfonts.com/c/28d82c60460b6b29bcfb1acb814ccdf4?family=DejaVu+Sans+ExtraLight" rel="stylesheet">
+<link href="https://db.onlinewebfonts.com/c/d342728bf9a65cb12b737276425102fb?family=Liberation+Mono+V1" rel="stylesheet">
+<style>
+  :root{
+    /* GLOBAL SCALE KNOB: 1.00 = original; try 1.12 for +12% */
+    --ui-scale: 1.14;
+    --ui-zoom: 1.15;
+
+    --page-margin: 7mm;
+
+    --bg:#ffffff;        /* page background */
+    --panel:#ffffff;     /* card/panel background */
+    --ink:#111111;       /* primary text */
+    --muted:#555555;     /* secondary text */
+    --accent:#111111;    /* accent lines/quotes */
+    --line:#bbbbbb;      /* dividers/borders */
+  }
+
+  /* Base (use physical units so screen ≈ print; scale with --ui-scale) */
+  html,body{
+    background:var(--bg); color:var(--ink);
+    font-family:"DejaVu Sans V1",system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+    font-size: calc(11pt * var(--ui-scale));
+    line-height: 1.4;
+    margin:0; padding:0;
+  }
+
+  /* Paper size & margins (A4). For Letter, change size & wrap width below. */
+  @page{ size:A4; margin:var(--page-margin); orientation: portrait; }
+  @page :first{ margin:0mm 5mm 5mm var(--page-margin); }
+
+  /* Content width matches printable area (no transform/zoom) */
+  .wrap{
+    width: calc(210mm - var(--page-margin) - var(--page-margin));   /* A4 width minus 2×7mm margin */
+    max-width:none;
+    margin:0 auto;
+    padding:0;
+  }
+
+  @media screen {
+    /* Keep page size the same, but scale the content on screen visually */
+    .wrap{
+      transform: scale(var(--ui-zoom));
+      transform-origin: top center;
+      transition: margin-right 220ms ease-out;
+    }
+  }
+
+  /* Cards & headings */
+  .card{
+    background:var(--panel);
+    border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    border-radius: calc(3mm * var(--ui-scale));
+    padding: calc(6mm * var(--ui-scale));
+    margin: calc(5mm * var(--ui-scale)) 0;
+    font-weight: 400;
+  }
+  .card li, .card p, .card .muted {
+    text-align: justify;
+    font-weight: 300;
+  }
+  h1{ font-size: calc(18pt * var(--ui-scale)); margin: 0 0 calc(2mm * var(--ui-scale)); }
+  h2{
+    font-size: calc(12pt * var(--ui-scale));
+    letter-spacing:.02em; color:var(--muted);
+    margin: 0 0 calc(3mm * var(--ui-scale));
+    text-transform:uppercase;
+  }
+
+  /* Webfont loading gate: hide main render while fonts load; show slim progress bar */
+  body.fonts-loading .wrap{
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  #fontProgress{
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    width: 0;
+    background: var(--ink);
+    z-index: 10002;
+    transition: width 180ms ease-out, opacity 220ms ease-out;
+  }
+  @media print{ #fontProgress{ display:none !important; } }
+
+  /* Font wiring for DejaVu stack */
+  b, strong, h1, h2, th, .dice-plus{
+    font-family:"DejaVu Sans Bold V1","DejaVu Sans V1",sans-serif;
+  }
+  /* Light body copy */
+  .card li, .card p, .card .muted{
+    font-family:"DejaVu Sans ExtraLight","DejaVu Sans V1",sans-serif;
+  }
+  /* Subhead (Species / Career pills) */
+  .subhead{
+    color:var(--muted);
+    margin-bottom: calc(3mm * var(--ui-scale));
+    display:flex; gap: calc(2mm * var(--ui-scale)); flex-wrap:wrap;
+  }
+
+  /* Key-value / grid blocks */
+  .kv{ display:flex; flex-wrap:wrap; gap: calc(3mm * var(--ui-scale)) calc(6mm * var(--ui-scale)); margin: calc(2mm * var(--ui-scale)) 0 0; }
+  .kv b{ color:var(--muted); font-weight:600; }
+  .kv.kv-grid{
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap: calc(6mm * var(--ui-scale)); row-gap: calc(3mm * var(--ui-scale));
+  }
+  .kv-item{ display:block; }
+  .kv-item .line{ display:inline; }
+
+  /* Characteristics grid */
+  .grid{ display:grid; gap: calc(2mm * var(--ui-scale)); grid-template-columns:repeat(6,1fr); }
+
+  /* Pills */
+  .pill{
+    display:inline-block;
+    padding: calc(0.9mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+    border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    border-radius:999px;
+    font-size: calc(9pt * var(--ui-scale));
+    color:var(--ink); background:#fff;
+  }
+
+  /* Tables */
+  table{ width:100%; border-collapse:collapse; font-size: calc(10pt * var(--ui-scale)); }
+  th,td{
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    padding: calc(2.6mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+    vertical-align:middle;
+  }
+  th{
+    color:var(--muted); text-align:left; font-weight:600; text-transform:uppercase;
+    /* font-size: calc(8.5pt * var(--ui-scale)); letter-spacing:.04em; */
+  }
+  /* Default: omit bottom border on the last row for tables we render */
+  table tr:last-of-type td{ border-bottom:none; }
+
+  /* Explicit opt-in: restore the bottom border when header is followed by "_______" */
+  table.table-with-last-row-border tr:last-of-type td{
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  }
+
+  /* Lists & muted text */
+  .muted{ color:var(--muted); }
+  ul{ margin:0; padding-left: calc(5mm * var(--ui-scale)); }
+
+  /* Creed callout */
+  .creed{
+    font-style:italic;
+    border-left: calc(0.8mm * var(--ui-scale)) solid var(--accent);
+    padding-left: calc(3mm * var(--ui-scale));
+    color:var(--muted);
+  }
+
+  /* Dice rendering */
+  .dice{ white-space:nowrap; }
+  .dice-plus{
+    display:inline-block;
+    margin: 0 calc(2.5mm * var(--ui-scale));
+    position:relative;
+    top: calc(0mm * var(--ui-scale));
+    left: calc(-0.8mm * var(--ui-scale));
+    font-weight:700; color:#555; line-height:1;
+    font-size: inherit;
+  }
+  .legend{
+    position: relative;
+    top: 2mm;
+    display:flex; gap: calc(3mm * var(--ui-scale)); align-items:center;
+    color:var(--muted); font-size: calc(9pt * var(--ui-scale)); margin-top: calc(3mm * var(--ui-scale));
+  }
+  /* Dice icons: scale by height in mm via the same factor */
+  .dicon{
+    height: calc(6mm * var(--ui-scale));
+    width:auto;
+    margin-right: calc(1.5mm * var(--ui-scale));
+    vertical-align: calc(-1.8mm * var(--ui-scale));
+  }
+
+  /* Narrow skills card on its own page */
+  .card { break-inside: avoid; }
+  .card-narrow{
+    position: relative;
+    max-width:80mm;                   /* slim inlay */
+    margin-left:auto; margin-right:0;
+    font-size:80%;
+  }
+  /* fold guide exactly at the inner edge of the right page margin
+   (i.e., the wrap's right edge, where content ends) */
+  .card-narrow::before{
+    content:"";
+    position:absolute;
+    top: calc(-3mm * var(--ui-scale));     /* extend a bit beyond the card */
+    bottom: calc(-3mm * var(--ui-scale));
+    left: calc( -1.0 * var(--page-margin));
+    border-right: calc(0.30mm * var(--ui-scale)) dashed var(--line);
+    opacity:.9;
+    pointer-events:none;
+  }
+  /* tighter table for the narrow card */
+  .table-narrow{ width:100%; border-collapse:collapse; font-size:inherit; }
+  .table-narrow th, .table-narrow td{
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    padding: calc(1.6mm * var(--ui-scale)) calc(1.5mm * var(--ui-scale));
+    vertical-align:middle;
+  }
+  .table-narrow th{
+    color:var(--muted); text-align:left; font-weight:600; text-transform:uppercase;
+    /* font-size: calc(8.5pt * var(--ui-scale)); letter-spacing:.04em; */
+  }
+
+  /* Two-column Gear layout (independent bulleted lists) */
+  .gear-columns{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap: calc(6mm * var(--ui-scale));
+  }
+  .gear-col{position: relative;}
+  .gear-col ul{ margin:0; padding-left: calc(5mm * var(--ui-scale)); }
+  .gear-col li{
+    padding: calc(1.8mm * var(--ui-scale)) 0;
+    list-style: disc;
+  }
+  .credits{
+    position: absolute;
+    top: -10.25mm;
+    /* right: 1.5mm; */
+    left:0mm;
+    display: inline-block;
+    font-weight: 100;
+    color: var(--ink);
+    font-family:"DejaVu Sans ExtraLight","DejaVu Sans V1",sans-serif;
+  }
+
+  .weapons-table tr:last-of-type td{border-bottom:none;}
+
+  /* Inline write-in line for new items */
+  .writein.line{
+    display:inline-block;
+    min-width: calc(70mm * var(--ui-scale));
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    height:1.1em;
+    vertical-align:-0.2mm;
+  }
+
+  /* Square boxes for consumables (inline) */
+  .boxes{
+    position: relative;
+    top: 2mm;
+    left: -1.2mm;
+  }
+  .box{
+    display:inline-block;
+    width: calc(4mm * var(--ui-scale));
+    height: calc(4mm * var(--ui-scale));
+    border: calc(0.30mm * var(--ui-scale)) solid var(--ink);
+    margin-left: calc(1.5mm * var(--ui-scale));
+    margin-right: calc(1mm * var(--ui-scale));
+    vertical-align:-0.4mm;
+  }
+
+  /* Write-in blanks for changing values */
+  .writein{
+    display:inline-block;
+    min-width: calc(12mm * var(--ui-scale));
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    height:1.1em;               /* em ties to scaled font-size already */
+    vertical-align: calc(-0.5mm * var(--ui-scale));
+  }
+
+  /* Full-width write-in blocks (multi-line feel) */
+  .writein.block{
+    display:block;
+    width:100%;
+    min-height:1.3em;           /* one line; you can duplicate for more lines */
+    margin: calc(1.6mm * var(--ui-scale)) 0;
+  }
+
+  /* Experience rows: label + fill that expands */
+  .li-row{
+    display:flex;
+    align-items:baseline;
+    gap: calc(2mm * var(--ui-scale));
+  }
+  .writein.fill{
+    flex:1;
+    min-width:0;            /* allow shrinking so it actually fills */
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    height:1.1em;
+  }
+
+  /* Notes list: remove bullets, keep spacing tidy */
+  .notes-list{
+    list-style:none;
+    padding:0;
+    margin:0;
+  }
+  .notes-list li{
+    padding: calc(1.6mm * var(--ui-scale)) 0;
+    border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  }
+  .notes-list li:last-child{ border-bottom:none; }
+
+  /* A slimmer box you can reuse for tick/check */
+  .box.small{
+    width: calc(3.2mm * var(--ui-scale));
+    height: calc(3.2mm * var(--ui-scale));
+    margin-right: calc(2mm * var(--ui-scale));
+    vertical-align: -0.3mm;
+  }
+
+  /* Two-sided inlay container: cards on both sides of a centered fold line */
+  .inlay-duo{
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr calc(2 * var(--page-margin)) 1fr; /* page-margin gap around center */
+    column-gap: 0;
+    align-items: start;
+    margin: calc(5mm * var(--ui-scale)) 0; /* match card rhythm */
+  }
+
+  /* Center fold guide (moved from the single card to the container) */
+  .inlay-duo::before{
+    content:"";
+    position:absolute;
+    top: calc(-3mm * var(--ui-scale));
+    bottom: calc(-3mm * var(--ui-scale));
+    left: 50%;
+    border-left: calc(0.30mm * var(--ui-scale)) dashed var(--line);
+    opacity:.9;
+    pointer-events:none;
+  }
+
+  /* Narrow cards inside the duo: hug the center gap */
+  .inlay-duo .card-narrow{
+    max-width:80mm;
+    margin:0;              /* no auto-right; we place via grid */
+    position: static;      /* no absolute here */
+    font-size:80%;
+    break-inside: avoid;
+  }
+
+  /* Old per-card fold guide off when in duo */
+  .inlay-duo .card-narrow::before{ content:none; }
+
+  /* Place the twins */
+  .inlay-duo .card-narrow.left { grid-column: 1; justify-self: end; }
+  .inlay-duo .card-narrow.right{ grid-column: 3; justify-self: start; }
+
+  /* Fit wrapper: forces its own page and reserves scaled height */
+  /* Reserve scaled height; prevent pagination into the inlay */
+  .inlay-fit{
+    position: relative;
+    /* force the inlay to begin on a RIGHT (odd) page in duplex */
+    page-break-before: right;
+    break-before: right;
+
+    break-inside: avoid;
+    page-break-inside: avoid;
+
+    /* reserve the scaled height computed in JS */
+    height: calc(var(--inlay-scale, 1) * var(--inlay-natural-px, 0px));
+  }
+
+  /* Uniform top-center scale; no absolute positioning needed */
+  .inlay-fit > .inlay-duo{
+    transform: scale(var(--inlay-scale, 1));
+    transform-origin: top center;
+    margin: 0; /* keep math clean */
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Tables inside shouldn't try to split in any engine */
+  .inlay-fit table,
+  .inlay-fit thead,
+  .inlay-fit tbody,
+  .inlay-fit tr,
+  .inlay-fit td,
+  .inlay-fit th{
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* screen-only: cancel out the pre-print shrink so it's readable while debugging */
+  @media screen {
+    .inlay-fit > .inlay-duo{
+      transform: scale(var(--inlay-screen-comp, 1));
+      transform-origin: top center;
+    }
+  }
+
+  /* Keep line weights consistent in print */
+  *{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+
+  /* Optional: stack 2×2 grids on narrow screens (also scaled) */
+  @media (max-width:640px){
+    .kv.kv-grid{ grid-template-columns:1fr; }
+  }
+
+  /* --- If you use Letter instead of A4, replace the @page above and use:
+  @page{ size:Letter; margin:7mm; }
+  .wrap{ width: calc(215.9mm - 14mm); }
+  --- */
+</style>
+<style id="editor-style">
+  /* --- Inline Editor (screen-only) --- */
+  :root { --editor-tab-width: 34px; }
+  .editor-tab{
+    position: absolute;
+    top: 8mm;                /* keeps clear of page chrome */
+    left: calc(-1 * var(--editor-tab-width));
+    z-index: 10001;
+    background: var(--panel);
+    color: var(--ink);
+    border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    border-right: none;
+    border-top-left-radius: calc(3mm * var(--ui-scale));
+    border-bottom-left-radius: calc(3mm * var(--ui-scale));
+    padding: calc(3mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+    cursor: pointer;
+    /* vertical label */
+    writing-mode: vertical-rl;
+    user-select: none;
+    width: var(--editor-tab-width);
+    box-sizing: border-box;
+    text-align: center;
+  }
+  .editor-tab span{
+    transform: rotate(180deg);
+  }
+
+  .editor-panel{
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 44vw;
+    height: 100vh;
+    background: #fff;
+    border-left: calc(0.30mm * var(--ui-scale)) solid var(--line);
+    box-shadow: -0.8mm 0 3mm rgba(0,0,0,.08);
+    /* fully offscreen; tab peeks in via its negative left offset */
+    transform: translateX(100%);
+    transition: transform 220ms ease-out;
+    z-index: 10000;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .editor-panel.open{ transform: translateX(0); }
+
+  .editor-header{ display:none; }
+
+  #editorText{
+    position:absolute;
+    width: 100%; height: 100%;
+    border: none; resize: none; outline: none;
+    padding: 10px 12px;
+    font: 12pt/1.35 "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color: var(--ink); background: #fff;
+    tab-size: 2;
+    white-space: pre;
+    text-wrap: wrap;
+  }
+
+  /* Don’t print editor chrome */
+  @media print{
+    .editor-tab, .editor-panel{ display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- =========
+  SOURCE (edit only this custom-tag region)
+  ========= -->
+<CharacterSheet>
+  <Header>
+    <Title>________ – Character Sheet</Title>
+    <Species></Species>
+    <Career></Career>
+    <Specialization></Specialization>
+  </Header>
+
+  <Characteristics>
+    <Brawn></Brawn>
+    <Agility></Agility>
+    <Intellect></Intellect>
+    <Cunning></Cunning>
+    <Willpower></Willpower>
+    <Presence></Presence>
+  </Characteristics>
+
+  <Derived>
+    <Soak></Soak>
+    <Wounds></Wounds>
+    <Strain></Strain>
+    <DefenseRanged></DefenseRanged>
+    <DefenseMelee></DefenseMelee>
+  </Derived>
+
+  <Gear>
+    * *Comlink* | * *Light Blaster Pistol*
+    * ____      | * ____
+    * ____      | * ____
+    * ____      | * ____
+    * ____      | * ____
+    * Stimpacks ×3
+  </Gear>
+
+  <Weapons notitle>
+    Weapon               | Skill          | Damage | Range  | Crit | Special
+    Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting
+  </Weapons>
+
+  <Skills>
+    Skill                  | Career | Rank
+    Astrogation            | Yes    | 1
+    Computers              | Yes    | 2
+    Coordination           | Yes    | 0
+    Discipline             | Yes    | 0
+    Mechanics              | Yes    | 1
+    Perception             | Yes    | 1
+    Piloting (Planetary)   | Yes    | 1
+    Stealth                | Yes    | 1
+    Knowledge (Education)  | Yes    | 0
+    Knowledge (Underworld) | Yes    | 1
+    Knowledge (Outer Rim)  | Yes    | 1
+  </Skills>
+
+  <Critical>
+    * ____ | * ____
+    * ____ | * ____
+  </Critical>
+
+  <Experience>
+    * Total XP: __________ | * Available XP: ____________
+  </Experience>
+
+  <Appearance>
+
+
+  </Appearance>
+
+  <Backstory>
+
+
+
+  </Backstory>
+
+  <Personality>
+
+
+
+  </Personality>
+
+  <Creed>To be or not to be.</Creed>
+
+  <Obligations>
+    * *Bounty:* ____
+    * *Debt:* ____
+  </Obligations>
+
+  <Motivations>
+    * *Belief:* ____
+  </Motivations>
+
+  <Notes>
+
+
+
+  </Notes>
+
+</CharacterSheet>
+
+<!-- Render target -->
+<div class="wrap" id="app"></div>
+
+<!-- Editor UI -->
+<div class="editor-panel" id="editorPanel" aria-hidden="true">
+  <div class="editor-tab" id="editorTab"><span>Edit</span></div>
+  <textarea id="editorText" spellcheck="false"></textarea>
+</div>
+
+<script>
+(function(){
+  const $ = sel => document.querySelector(sel);
+  const text = el => (el ? el.textContent.trim() : "");
+
+  // helper to safely parse ints
+  const num = (s, d=0) => {
+    const n = parseInt((s??'').toString().trim(), 10);
+    return Number.isFinite(n) ? n : d;
+  };
+
+  // Preserve newlines — don't trim!
+  function rawText(el){
+    return el ? el.textContent.replace(/\r/g,'') : '';
+  }
+
+  // md2html: very small markdown-to-HTML (currently only *bold*)
+  function md2html(str){
+    if(!str) return "";
+    return str
+      .replace(/\*(.+?)\*/g, '<b>$1</b>') // *bold*
+      .replace(/_{3,}/g, '<span class="writein fill"></span>') // inline _____ → fill
+      .replace(/\bD12\b/g, '<span class="dice-inline d12"></span>')
+      .replace(/\bD8\b/g,  '<span class="dice-inline d8"></span>');
+  }
+
+  // Return lines exactly as the author intended.
+  //
+  // Rules:
+  // - Uniformly dedent based on the smallest indent of any non-empty line.
+  // - If there is at least one non-empty line, drop at most ONE leading and
+  //   ONE trailing empty line (structural newlines from HTML formatting).
+  // - Preserve internal blank lines as ''.
+  // - If the section is whitespace-only: blank lines = newlineCount - 1.
+  // - If el is missing, synthesize `fallbackCount` empty lines.
+  function sectionLines(el, opts = {}){
+    const { fallbackCount = 0, minLinesIfEmpty = 0 } = opts;
+    const raw = el ? el.textContent.replace(/\r/g, '') : null;
+
+    if (raw == null) {
+      return { hasContent:false, lines:Array.from({length:fallbackCount}, ()=>''), raw:'' };
+    }
+
+    // Whitespace-only?
+    const hasAnyNonWS = /\S/.test(raw);
+
+    // Split to physical lines first
+    let lines = raw.split('\n');
+
+    // Compute minimal common indent across non-empty lines
+    let minIndent = Infinity;
+    for (const line of lines){
+      if (/\S/.test(line)){                       // non-empty
+        const m = line.match(/^[ \t]*/)[0];
+        minIndent = Math.min(minIndent, m.length);
+      }
+    }
+    if (!Number.isFinite(minIndent)) minIndent = 0;
+
+    // Dedent all lines by minIndent
+    lines = lines.map(l => l.replace(new RegExp(`^[ \\t]{0,${minIndent}}`), ''));
+
+    if (!hasAnyNonWS){
+      // Pure whitespace: count blanks as newlineCount - 1
+      const nls = Math.max(0, lines.length - 1);
+      const blanks = Math.max(minLinesIfEmpty, nls - 1); // lines between newlines
+      return { hasContent:false, lines:Array.from({length:blanks}, ()=>''), raw };
+    }
+
+    // Trim per line, but keep empties as empty strings
+    lines = lines.map(l => l.trim());
+
+    // If there is at least one non-empty line, drop at most ONE leading/trailing empty
+    const hasReal = lines.some(l => l.length > 0);
+    if (hasReal){
+      if (lines.length && lines[0] === '') lines.shift();            // leading structural empty
+      if (lines.length && lines[lines.length-1] === '') lines.pop(); // trailing structural empty
+    }
+
+    return { hasContent:true, lines, raw };
+  }
+
+  // Inline SVG builders (no <use>), using corrected viewBoxes.
+  function makeD12(){
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','dicon');
+    svg.setAttribute('viewBox','98.360413 141.49779 14.5 15.195');
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('style','fill:none;stroke:#000;stroke-width:0.4;stroke-linejoin:miter;stroke-miterlimit:10');
+    p.setAttribute('d','M 98.860324,146.90205 101.1607,147.64949 M 101.43863,154.83726 102.86034,152.88044 M 109.78219,154.83726 108.36048,152.88044 M 112.36049,146.90205 110.06012,147.64949 M 105.61041,141.99783 V 144.41659 M 105.61041,144.41659 110.06012,147.64949 108.36048,152.88044 H 102.86034 L 101.1607,147.64949 Z M 105.61041,141.99783 109.78219,143.35332 112.3605,146.90205 V 151.28853 L 109.78219,154.83726 105.61041,156.19275 101.43863,154.83726 98.860326,151.28853 V 146.90205 L 101.43863,143.35332 Z');
+    svg.appendChild(p); return svg;
+  }
+  function makeD8(){
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','dicon');
+    svg.setAttribute('viewBox','106.77828 100.39321 15.317001 19.121');
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('style','fill:none;stroke:#000;stroke-width:0.4;stroke-linejoin:bevel;stroke-miterlimit:10');
+    p.setAttribute('d','M 114.58013,100.98607 114.45658,115.07095 114.21931,118.89463 M 107.40265,111.08548 114.20309,119.01417 121.43332,111.03616 M 114.5801,100.89325 107.34267,111.04047 114.47803,115.16629 121.48462,110.99256 Z');
+    svg.appendChild(p); return svg;
+  }
+  function hydrateInlineDice(container){
+    container.querySelectorAll('.dice-inline.d12').forEach(n=>{
+      const svg = makeD12(); n.replaceWith(svg);
+    });
+    container.querySelectorAll('.dice-inline.d8').forEach(n=>{
+      const svg = makeD8(); n.replaceWith(svg);
+    });
+  }
+
+  function diceFromText(txt){
+    const frag = document.createDocumentFragment();
+    const parts = [...txt.matchAll(/(\d+)\s*(Proficiency|Ability)/gi)];
+    parts.forEach((m,i)=>{
+      const count = parseInt(m[1],10);
+      const maker = m[2].toLowerCase()==='proficiency' ? makeD12 : makeD8;
+      for(let k=0;k<count;k++) frag.appendChild(maker());
+      if(i < parts.length-1){
+        const plus = document.createElement('span');
+        plus.className = 'dice-plus';
+        plus.textContent = '+';
+        frag.appendChild(plus);
+      }
+    });
+    const span = document.createElement('span'); span.className='dice'; span.appendChild(frag);
+    return span;
+  }
+
+  function pill(label, valHTML){
+    const sp=document.createElement('span'); sp.className='pill';
+    sp.innerHTML = `${label}: <b>${valHTML}</b>`; return sp;
+  }
+
+  function mkCard(titleHTML, srcEl){
+    const s = document.createElement('section'); s.className='card';
+    const notitle = !!(srcEl && srcEl.hasAttribute('notitle'));
+    if (srcEl && srcEl.tagName) s.dataset.section = srcEl.tagName;
+    if (titleHTML && !notitle){
+      const h=document.createElement('h2'); h.innerHTML=titleHTML; s.appendChild(h);
+    }
+    return s;
+  }
+
+  // --- Two-way derived thresholds -------------------------------------------
+  // Maintain stable talent deltas that adjust when user edits totals directly.
+  // Displayed totals are always: 10 + CurrentStat + TalentDelta
+  function ensureTalentDeltas(root){
+    if (!window.__talentDeltas){ window.__talentDeltas = { wound:0, strain:0 }; }
+    if (!window.__lastXmlTotals){ window.__lastXmlTotals = { wounds:null, strain:null }; }
+    const getInt = (sel, d=0) => {
+      const el = root.querySelector(sel);
+      if (!el) return d;
+      const v = parseInt(String(el.textContent||'').trim(), 10);
+      return Number.isFinite(v) ? v : d;
+    };
+    const brawn     = getInt('Characteristics > Brawn', 0);
+    const willpower = getInt('Characteristics > Willpower', 0);
+    const xmlWounds = getInt('Derived > Wounds', 10 + brawn);
+    const xmlStrain = getInt('Derived > Strain', 10 + willpower);
+
+    // On first run, initialize deltas from current XML totals.
+    if (window.__lastXmlTotals.wounds === null && window.__lastXmlTotals.strain === null){
+      window.__talentDeltas.wound  = Math.max(0, xmlWounds - (10 + brawn));
+      window.__talentDeltas.strain = Math.max(0, xmlStrain - (10 + willpower));
+      window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain };
+      return;
+    }
+
+    // Detect direct edits to totals by comparing to last seen XML totals.
+    const userEditedWounds = (window.__lastXmlTotals.wounds !== xmlWounds);
+    const userEditedStrain = (window.__lastXmlTotals.strain !== xmlStrain);
+
+    if (userEditedWounds){
+      // Adopt new wounds total → update wound delta against CURRENT brawn
+      const newDelta = xmlWounds - (10 + brawn);
+      window.__talentDeltas.wound = Math.max(0, newDelta);
+    }
+    if (userEditedStrain){
+      // Adopt new strain total → update strain delta against CURRENT willpower
+      const newDelta = xmlStrain - (10 + willpower);
+      window.__talentDeltas.strain = Math.max(0, newDelta);
+    }
+
+    // Update last seen XML totals for next comparison
+    window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain };
+  }
+
+  const app = document.getElementById('app');
+
+  // --- RENDERERS -------------------------------------------------------------
+
+  // --- Webfont loading gate (prevents fallback→webfont flicker) -------------
+  (function fontLoadingGate(){
+    try{
+      document.body.classList.add('fonts-loading');
+      const bar = document.createElement('div');
+      bar.id = 'fontProgress';
+      document.body.appendChild(bar);
+      let stop = false, prog = 0;
+      function tick(){
+        if (stop) return;
+        // Ease towards ~90% while waiting
+        prog = Math.min(90, prog + 0.8 + Math.random()*1.2);
+        bar.style.width = prog + 'vw';
+        requestAnimationFrame(tick);
+      }
+      tick();
+      function done(){
+        if (stop) return;
+        stop = true;
+        bar.style.width = '100vw';
+        setTimeout(()=>{ document.body.classList.remove('fonts-loading'); bar.remove(); }, 260);
+      }
+      if (document.fonts && document.fonts.ready){ document.fonts.ready.then(done); setTimeout(done, 5000); }
+      else { setTimeout(done, 50); }
+    } catch(_){}
+  })();
+
+  function renderMarkdownSection(title, el, opts = {}){
+    const { pClass = '', injectCredits = false, addDiceLegend = false } = opts;
+
+    const sec = mkCard(title, el);
+    const { hasContent, lines } = sectionLines(el, { minLinesIfEmpty: 0 });
+    if (!hasContent && lines.length === 0){
+      app.appendChild(sec);
+      hydrateInlineDice(sec);
+      return;
+    }
+
+    // Small scoped helpers
+    const writeInLine  = () => `<span class="writein line"></span>`;
+    const writeInBlock = () => `<span class="writein block"></span>`;
+    const writeInFill  = () => `<span class="writein fill"></span>`;
+    const boxesHTML = (n) => `<div class="boxes">${Array.from({length:n}, () => `<span class="box"></span>`).join('')}</div>`;
+
+    // Bullet cells:
+    //   eatLeadingStar=true  -> consume an optional leading '*' (for two-col mode convenience)
+    //   eatLeadingStar=false -> DO NOT consume leading '*' (preserve bold like "*Bounty:*")
+    function renderBulletCell(raw, eatLeadingStar = true){
+      let s0 = (raw||'').trim();
+      if (eatLeadingStar) s0 = s0.replace(/^\s*\*\s*/, '').trim(); // optional '*' + space
+      if (!s0) return writeInLine();
+
+      // "Label: ______" → label + flex fill
+      const colon = s0.match(/^(.+?):\s*(?:_+)?\s*$/);
+      if (colon){
+        return `<div class="li-row"><span>${md2html(colon[1].trim())}:</span>${writeInFill()}</div>`;
+      }
+
+      // Any underscores anywhere → label + flex fill
+      if (/_{3,}/.test(s0)){
+        const before = s0.replace(/_{3,}.*/, '').replace(/:\s*$/, '').trim();
+        if (before) return `<div class="li-row"><span>${md2html(before)}:</span>${writeInFill()}</div>`;
+        return `<div class="li-row">${writeInFill()}</div>`;
+      }
+
+      // Gear boxes "×N"
+      const m = s0.match(/(?:×|x|X)\s*(\d+)\b/);
+      const label = md2html(s0.replace(/(?:×|x|X)\s*\d+\b/, '').trim());
+      const n = m ? (parseInt(m[1],10)||0) : 0;
+      return `${label}${n>0 ? `<br>${boxesHTML(n)}` : ''}`;
+    }
+
+    // ---------- Mode A: Two-column bulletted list ----------
+    function renderModeTwoColumnBullettedList(){
+      const rows = lines.map(line=>{
+        if (!line || !line.trim()) return ['',''];
+        const ix = line.indexOf('|');
+        return ix === -1 ? [line,''] : [ line.slice(0,ix), line.slice(ix+1) ];
+      });
+
+      // In two-col mode, allow a leading '*' per cell for human-friendly input
+      const leftLis  = rows.map(([L]) => `<li>${renderBulletCell(L, true)}</li>`).join('');
+      const rightLis = rows.map(([,R]) => `<li>${renderBulletCell(R, true)}</li>`).join('');
+
+      if (injectCredits){
+        sec.insertAdjacentHTML('beforeend', `
+          <div class="gear-columns">
+            <div class="gear-col"><ul>${leftLis}</ul></div>
+            <div class="gear-col">
+              <div class="credits"><h2 style="display:inline-block;">Credits</h2>
+                <div class="writein" style="min-width:61mm;"></div>
+              </div>
+              <ul>${rightLis}</ul>
+            </div>
+          </div>
+        `);
+      } else {
+        sec.insertAdjacentHTML('beforeend', `
+          <div class="gear-columns">
+            <div class="gear-col"><ul>${leftLis}</ul></div>
+            <div class="gear-col"><ul>${rightLis}</ul></div>
+          </div>
+        `);
+      }
+
+      app.appendChild(sec);
+      hydrateInlineDice(sec);
+    }
+
+    // ---------- Mode B: Table ----------
+    function renderModeTable(){
+      const rows = lines.map(s => s.trim()).filter(Boolean);
+      const header = rows[0].split('|').map(s=>s.trim());
+      let body = rows.slice(1);
+
+      // "_______" immediately after header → restore last-row border
+      let withLastBorder = false;
+      if (body.length && /^_+$/.test(body[0].replace(/\s+/g,''))){
+        withLastBorder = true;
+        body = body.slice(1);
+      }
+      const tblClass = withLastBorder ? 'table table-with-last-row-border' : 'table';
+
+      // Identify dice columns by header
+      const diceColIdx = header.reduce((acc, h, i)=>{
+        if (/^dice(\s*pool)?$/i.test(h)) acc.push(i);
+        return acc;
+      }, []);
+
+      const thead = `
+        <thead>
+          <tr>${header.map(h=>`<th>${md2html(h)}</th>`).join('')}</tr>
+        </thead>
+      `;
+
+      const tbody = body.map(line=>{
+        const cells = line.split('|').map(s=>s.trim());
+        while (cells.length < header.length) cells.push('');
+
+        const tds = cells.map((val,i)=>{
+          // Dice icons column
+          if (diceColIdx.includes(i)){
+            const td = document.createElement('td');
+            td.appendChild(diceFromText(val));
+            return td.outerHTML;
+          }
+
+          // Label + underscores → wrap in flex so fill expands
+          if (/_{3,}/.test(val)){
+            const before = val.replace(/_{3,}.*/, '').replace(/:\s*$/, '').trim();
+            return `<td><div class="li-row">${before ? `${md2html(before)}:` : ''}${writeInFill()}</div></td>`;
+          }
+
+          // Empty → small write-in
+          if (!val) return `<td><span class="writein"></span></td>`;
+
+          return `<td>${md2html(val)}</td>`;
+        }).join('');
+
+        return `<tr>${tds}</tr>`;
+      }).join('');
+
+      sec.insertAdjacentHTML('beforeend', `
+        <table class="${tblClass}">
+          ${thead}
+          <tbody>${tbody}</tbody>
+        </table>
+      `);
+
+      if (addDiceLegend){
+        const legend=document.createElement('div'); legend.className='legend';
+        legend.appendChild(makeD12()); legend.appendChild(document.createTextNode('Proficiency'));
+        legend.appendChild(makeD8());  legend.appendChild(document.createTextNode('Ability'));
+        sec.appendChild(legend);
+      }
+
+      app.appendChild(sec);
+      hydrateInlineDice(sec);
+    }
+
+    // ---------- Mode C: Plain markdown ----------
+    function renderModePlainMarkdown(){
+      const items = [];
+      const blocks = [];
+      for (const line of lines){
+        if (!line){
+          blocks.push(writeInBlock());
+          continue;
+        }
+        // Plain-mode bullets require "* " at line start (don’t eat inline *emphasis*)
+        const m = line.match(/^\s*\*\s+(.+)$/);
+        if (m){
+          // Here we ALREADY consumed "* ", so do NOT eat a leading '*' in the content.
+          items.push(`<li>${renderBulletCell(m[1], false)}</li>`);
+        } else {
+          blocks.push(`<p${pClass ? ` class="${pClass}"` : ''}>${md2html(line)}</p>`);
+        }
+      }
+
+      if (items.length) sec.insertAdjacentHTML('beforeend', `<ul>${items.join('')}</ul>`);
+      if (blocks.length) sec.insertAdjacentHTML('beforeend', blocks.join(''));
+      app.appendChild(sec);
+      hydrateInlineDice(sec);
+    }
+
+    // ---------- Mode selection ----------
+    const first = lines.find(l => l && l.trim().length) || '';
+    const isTwoColBullets = /^\s*\*\s*.*\|/.test(first);   // "* ... | ..." (space optional) → two columns
+    const isTable         = !isTwoColBullets && first.includes('|');
+
+    if (isTwoColBullets){ renderModeTwoColumnBullettedList(); return; }
+    if (isTable){ renderModeTable(); return; }
+    renderModePlainMarkdown();
+  }
+
+  function renderHeader(el){
+    const head=document.createElement('header'); head.className='card';
+    if (el && el.tagName) head.dataset.section = el.tagName;
+    const h1=document.createElement('h1');
+    h1.innerHTML = md2html(text(el.querySelector(':scope > Title')));
+    head.appendChild(h1);
+    const sub=document.createElement('div'); sub.className='subhead';
+    sub.appendChild(pill('Species', md2html(text(el.querySelector(':scope > Species')))));
+    const career = md2html(text(el.querySelector(':scope > Career')));
+    const spec   = md2html(text(el.querySelector(':scope > Specialization')));
+    sub.appendChild(pill('Career / Spec', `${career} → ${spec}`));
+    head.appendChild(sub);
+    app.appendChild(head);
+  }
+
+  function renderCharacteristics(el){
+    const sec = mkCard('Characteristics', el);
+    const grid=document.createElement('div'); grid.className='grid';
+    ['Brawn','Agility','Intellect','Cunning','Willpower','Presence'].forEach(k=>{
+      const v=text(el.querySelector(':scope > '+k));
+      const d=document.createElement('div'); d.className='pill'; d.innerHTML=`<b>${k}</b>&nbsp;${v}`;
+      grid.appendChild(d);
+    });
+    sec.appendChild(grid); app.appendChild(sec);
+  }
+
+  function renderDerived(el){
+    const sec = mkCard('Derived Stats', el);
+    const kv  = document.createElement('div'); kv.className = 'kv kv-grid';
+
+    const num = (s, d=0) => { const n=parseInt((s??'').toString().trim(),10); return Number.isFinite(n)?n:d; };
+    const D = sel => text(el.querySelector(':scope > ' + sel));
+
+    // identify if this character is a droid
+    const isDroid = text(document.querySelector('CharacterSheet > Header > Species')).trim().toLowerCase() === 'droid';
+    const woundsLabel = isDroid ? 'Defects' : 'Wounds';
+
+    // pull from source
+    const brawn     = num(document.querySelector('CharacterSheet > Characteristics > Brawn')?.textContent, 0);
+    const willpower = num(document.querySelector('CharacterSheet > Characteristics > Willpower')?.textContent, 0);
+    const soakTotal   = num(D('Soak'));
+    // Dynamic totals: 10 + current stat + stable talent delta
+    const deltas = (window.__talentDeltas || { wound:0, strain:0 });
+    const woundsBase   = 10 + brawn;
+    const strainBase   = 10 + willpower;
+    const woundsTotal  = woundsBase  + (deltas.wound  || 0);
+    const strainTotal  = strainBase  + (deltas.strain || 0);
+    const defR        = num(D('DefenseRanged'), 0);
+    const defM        = num(D('DefenseMelee'), 0);
+
+    // armor soak from Gear (+N soak)
+    const gearText = text(document.querySelector('CharacterSheet > Gear'));
+    const armorSoak = (gearText.match(/\+(\d+)\s*soak/ig)||[])
+      .map(s=>num(s.replace(/[^0-9]/g,''),0)).reduce((a,b)=>a+b,0);
+
+    // talent deltas by difference
+    const soakTalent   = Math.max(0, soakTotal - (brawn + armorSoak));
+    const woundTalent  = Math.max(0, (deltas.wound  || 0));
+    const strainTalent = Math.max(0, (deltas.strain || 0));
+
+    const writeInOf = (val) => `<span class="writein"></span> of <b>${val}</b>`;
+    const deriv = (s) => s ? ` <span class="muted">${s}</span>` : '';
+    const add = (label, html, derivation='') => {
+      kv.insertAdjacentHTML('beforeend', `
+        <div class="kv-item">
+          <span class="line"><b>${label}:</b> ${html}</span><br/>${deriv(derivation)}
+        </div>
+      `);
+    };
+
+    add('Soak', `<b>${soakTotal}</b>`,
+        `(Brawn ${brawn}${armorSoak ? ` + Armor ${armorSoak}` : ''}${soakTalent ? ` + Talent ${soakTalent}` : ''})`);
+
+    add('Defense', `Ranged ${defR} / Melee ${defM}`);
+
+    // label changes here if droid
+    add(
+      woundsLabel,
+      writeInOf(woundsTotal),
+      `(10 + Brawn ${brawn}${woundTalent ? ` + Talent ${woundTalent}` : ''})`
+    );
+
+    add(
+      'Strain',
+      writeInOf(strainTotal),
+      `(10 + Willpower ${willpower}${strainTalent ? ` + Talent ${strainTalent}` : ''})`
+    );
+
+    sec.appendChild(kv); app.appendChild(sec);
+  }
+
+  function renderGear(el){         renderMarkdownSection('Gear', el, { injectCredits:true }); }
+  function renderWeapons(el){      renderMarkdownSection('Weapons', el); }
+  function renderSkills(el){       renderMarkdownSection('Skills', el, { addDiceLegend:true }); }
+  function renderCritical(el){
+    const isDroid = text(document.querySelector('CharacterSheet > Header > Species')).trim().toLowerCase() === 'droid';
+    const title = isDroid ? 'Critical Defects' : 'Critical Injuries';
+    renderMarkdownSection(title, el);
+  }
+  function renderExperience(el){   renderMarkdownSection('Experience', el); }
+
+  function renderAppearance(el){   renderMarkdownSection('Appearance',  el); }
+  function renderBackstory(el){    renderMarkdownSection('Backstory',   el); }
+  function renderPersonality(el){  renderMarkdownSection('Personality', el); }
+  function renderCreed(el){        renderMarkdownSection('Creed',       el, { pClass:'creed' }); }
+  function renderObligations(el){  renderMarkdownSection('Obligations', el); }
+  function renderMotivations(el){  renderMarkdownSection('Motivations', el); }
+  function renderNotes(el){        renderMarkdownSection('Notes',       el); }
+
+  // --- DISPATCH BY SOURCE ORDER (factored into a function) -------------------
+  function renderFromRoot(root){
+    // Clear previous render
+    app.innerHTML = '';
+
+    // Render in the exact source order
+    const renderers = {
+      'HEADER': renderHeader,
+      'CHARACTERISTICS': renderCharacteristics,
+      'DERIVED': renderDerived,
+      'SKILLS': renderSkills,
+      'GEAR': renderGear,
+      'WEAPONS': renderWeapons,
+      'BACKSTORY': renderBackstory,
+      'PERSONALITY': renderPersonality,
+      'CREED': renderCreed,
+      'OBLIGATIONS': renderObligations,
+      'MOTIVATIONS': renderMotivations,
+      'CRITICAL': renderCritical,
+      'EXPERIENCE': renderExperience,
+      'APPEARANCE': renderAppearance,
+      'NOTES': renderNotes,
+    };
+
+    [...root.children].forEach(node => {
+      const fn = renderers[node.tagName];
+      if (fn) fn(node);
+    });
+
+    // --- Narrow "All Skills" card (unchanged except small cleanup hook) ---
+    (function renderAllSkillsNarrow(){
+      // characteristic values
+      const ch = {
+        Br: parseInt(document.querySelector('CharacterSheet > Characteristics > Brawn')?.textContent||'0',10),
+        Ag: parseInt(document.querySelector('CharacterSheet > Characteristics > Agility')?.textContent||'0',10),
+        Int: parseInt(document.querySelector('CharacterSheet > Characteristics > Intellect')?.textContent||'0',10),
+        Cun: parseInt(document.querySelector('CharacterSheet > Characteristics > Cunning')?.textContent||'0',10),
+        Will: parseInt(document.querySelector('CharacterSheet > Characteristics > Willpower')?.textContent||'0',10),
+        Pr: parseInt(document.querySelector('CharacterSheet > Characteristics > Presence')?.textContent||'0',10),
+      };
+
+      // collect ranks from main Skills and track listed
+      const rankMap = {};
+      const listedSkills = new Set();
+
+      const raw = (document.querySelector('CharacterSheet > Skills')?.textContent||'')
+        .trim().split('\n').map(s=>s.trim()).filter(Boolean);
+      raw.shift(); // header row
+      raw.forEach(line=>{
+        const [skill,,rank] = line.split('|').map(s=>s.trim());
+        if (!skill) return;
+        listedSkills.add(skill);
+        rankMap[skill] = parseInt(rank||'0',10) || 0;
+      });
+
+      const SKILLS = [
+        ['Astrogation','Int'],['Athletics','Br'],['Charm','Pr'],['Coercion','Will'],['Computers','Int'],
+        ['Cool','Pr'],['Coordination','Ag'],['Deception','Cun'],['Discipline','Will'],['Leadership','Pr'],
+        ['Mechanics','Int'],['Medicine','Int'],['Negotiation','Pr'],['Perception','Cun'],['Piloting (Planetary)','Ag'],
+        ['Piloting (Space)','Ag'],['Resilience','Br'],['Skulduggery','Cun'],['Stealth','Ag'],['Streetwise','Cun'],
+        ['Survival','Cun'],['Vigilance','Will'],
+        ['Brawl','Br'],['Gunnery','Ag'],['Melee','Br'],['Ranged (Light)','Ag'],['Ranged (Heavy)','Ag'],
+        ['Knowledge (Core Worlds)','Int'],['Knowledge (Education)','Int'],['Knowledge (Lore)','Int'],
+        ['Knowledge (Outer Rim)','Int'],['Knowledge (Underworld)','Int'],['Knowledge (Xenology)','Int'],
+      ];
+
+      function makeD12(){
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('class','dicon');
+        svg.setAttribute('viewBox','98.360413 141.49779 14.5 15.195');
+        const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+        p.setAttribute('style','fill:none;stroke:#000;stroke-width:0.4;stroke-linejoin:miter;stroke-miterlimit:10');
+        p.setAttribute('d','M 98.860324,146.90205 101.1607,147.64949 M 101.43863,154.83726 102.86034,152.88044 M 109.78219,154.83726 108.36048,152.88044 M 112.36049,146.90205 110.06012,147.64949 M 105.61041,141.99783 V 144.41659 M 105.61041,144.41659 110.06012,147.64949 108.36048,152.88044 H 102.86034 L 101.1607,147.64949 Z M 105.61041,141.99783 109.78219,143.35332 112.3605,146.90205 V 151.28853 L 109.78219,154.83726 105.61041,156.19275 101.43863,154.83726 98.860326,151.28853 V 146.90205 L 101.43863,143.35332 Z');
+        svg.appendChild(p); return svg;
+      }
+      function makeD8(){
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('class','dicon');
+        svg.setAttribute('viewBox','106.77828 100.39321 15.317001 19.121');
+        const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+        p.setAttribute('style','fill:none;stroke:#000;stroke-width:0.4;stroke-linejoin:bevel;stroke-miterlimit:10');
+        p.setAttribute('d','M 114.58013,100.98607 114.45658,115.07095 114.21931,118.89463 M 107.40265,111.08548 114.20309,119.01417 121.43332,111.03616 M 114.5801,100.89325 107.34267,111.04047 114.47803,115.16629 121.48462,110.99256 Z');
+        svg.appendChild(p); return svg;
+      }
+      function diceFromCounts(prof, abil){
+        const span = document.createElement('span'); span.className='dice';
+        for(let i=0;i<prof;i++) span.appendChild(makeD12());
+        if (prof && abil){
+          const plus = document.createElement('span'); plus.className='dice-plus'; plus.textContent = '+'; span.appendChild(plus);
+        }
+        for(let i=0;i<abil;i++) span.appendChild(makeD8());
+        return span;
+      }
+
+      const rowsHTML = SKILLS
+        .filter(([name]) => !listedSkills.has(name))
+        .map(([name,stat])=>{
+          const rank = rankMap[name] || 0;
+          const charVal = ch[stat] || 0;
+          const prof = Math.min(charVal, rank);
+          const abil = Math.max(charVal, rank) - prof;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${name} <span class="muted">(${stat})</span></td><td></td>`;
+          tr.lastChild.appendChild(diceFromCounts(prof, abil));
+          return tr.outerHTML;
+        }).join('');
+
+      function makeNarrowSection(){
+        const s = document.createElement('section');
+        s.className = 'card card-narrow';
+        s.innerHTML = `
+          <table class="table-narrow">
+            <thead><tr><th>Skill</th><th>Dice Pool</th></tr></thead>
+            <tbody>${rowsHTML}</tbody>
+          </table>
+        `;
+        s.style.breakInside = 'avoid';
+        s.style.pageBreakInside = 'avoid';
+        return s;
+      }
+
+      const duo = document.createElement('div');
+      duo.className = 'inlay-duo';
+      const left  = makeNarrowSection();  left.classList.add('left');
+      const right = makeNarrowSection(); right.classList.add('right');
+      duo.appendChild(left);
+      duo.appendChild(right);
+
+      const fit = document.createElement('div');
+      fit.className = 'inlay-fit';
+      fit.style.breakInside = 'avoid';
+      fit.style.pageBreakInside = 'avoid';
+      fit.appendChild(duo);
+      app.appendChild(fit);
+
+      // ===== PRE-LAYOUT FIT (with a replaceable resize listener) =====
+      (function calibrateAndFit(){
+        // cleanup previous listener if any
+        if (window.__inlayRecompute){
+          window.removeEventListener('resize', window.__inlayRecompute);
+          window.__inlayRecompute = null;
+        }
+
+        const pxPerMm = (() => {
+          const probe = document.createElement('div');
+          probe.style.position = 'absolute';
+          probe.style.left = '-10000mm';
+          probe.style.top = '-10000mm';
+          probe.style.width = '100mm';
+          probe.style.height = '100mm';
+          document.body.appendChild(probe);
+          const px = probe.getBoundingClientRect().height / 100;
+          probe.remove();
+          return px;
+        })();
+
+        function numVar(rootCS, name, fallback){
+          const raw = rootCS.getPropertyValue(name).trim();
+          const n = parseFloat(raw);
+          return Number.isFinite(n) ? n : fallback;
+        }
+
+        function printablePx(){
+          const cs = getComputedStyle(document.documentElement);
+          const pageMarginMM = numVar(cs, '--page-margin', 7);
+          const PAGE_HEIGHT_MM = 297;
+          const safetyMM = 3;
+          const printableMM = Math.max(0, PAGE_HEIGHT_MM - 2*pageMarginMM - safetyMM);
+          return printableMM * pxPerMm;
+        }
+
+        function setCardFontPercent(pct){
+          const val = pct + '%';
+          left.style.fontSize  = val;
+          right.style.fontSize = val;
+        }
+
+        function recompute(){
+          const rootCS = getComputedStyle(document.documentElement);
+          const baseUiScale = numVar(rootCS, '--ui-scale', 1);
+
+          fit.style.removeProperty('--ui-scale');
+          setCardFontPercent(80);
+
+          void duo.offsetHeight;
+          const naturalPx = duo.getBoundingClientRect().height;
+          const targetPx  = printablePx();
+
+          const need   = naturalPx > 0 ? (targetPx / naturalPx) : 1;
+          const shrink = Math.min(1, need * 0.995);
+          const finalUiScale = baseUiScale * shrink;
+          fit.style.setProperty('--ui-scale', String(finalUiScale));
+
+          void duo.offsetHeight;
+          let h = duo.getBoundingClientRect().height;
+          if (h <= targetPx) return;
+
+          const MIN_PCT = 55;
+          const STEP    = 2;
+          let pct = 78;
+
+          while (pct >= MIN_PCT){
+            setCardFontPercent(pct);
+            void duo.offsetHeight;
+            h = duo.getBoundingClientRect().height;
+            if (h <= targetPx) return;
+            pct -= STEP;
+          }
+          setCardFontPercent(MIN_PCT);
+        }
+
+        // save listener ref so we can remove it on next render
+        window.__inlayRecompute = recompute;
+
+        recompute();
+        window.addEventListener('resize', window.__inlayRecompute);
+        if (document.fonts && document.fonts.ready){ document.fonts.ready.then(()=>window.__inlayRecompute && window.__inlayRecompute()); }
+      })();
+    })();
+
+    // Remove the source node to keep DOM clean (render relies on it during this pass)
+    root.remove();
+  }
+
+  // ===== Initial boot: capture source → render once =====
+  const initialRoot = document.querySelector('CharacterSheet');
+  const initialInner = initialRoot ? initialRoot.innerHTML : '';
+  if (initialRoot) ensureTalentDeltas(initialRoot);
+  renderFromRoot(initialRoot);
+
+  // ===== Custom Syntax (XML ↔︎ fenced `markdown`) ============================
+  // FORMAT SUMMARY (as specified, without fencing)
+  // 1) Section headers: <Tag> → "# Tag" ; "<Weapons notitle>" → "# _Weapons"
+  // 2) Field/value:     <Species>Droid</Species> → "Species: Droid"
+  // 3) Lists/tables:    Verbatim (no re-markdowning)
+  // 4) Forced blank:    empty lines → "____"
+  // 5) No fencing:      DO NOT wrap in code fences
+  // 6) Verbatim rule:   copy text verbatim except blank-line ↔︎ "____" and "_Header" for notitle
+
+  // Preserve original tag casing via a canonical map (HTML parsing loses it).
+  // Covers all sections/fields used in this sheet.
+  const CANON_SECTIONS = {
+    'CHARACTERSHEET':'CharacterSheet',
+    'HEADER':'Header',
+    'CHARACTERISTICS':'Characteristics',
+    'DERIVED':'Derived',
+    'GEAR':'Gear',
+    'WEAPONS':'Weapons',
+    'SKILLS':'Skills',
+    'CRITICAL':'Critical',
+    'EXPERIENCE':'Experience',
+    'APPEARANCE':'Appearance',
+    'BACKSTORY':'Backstory',
+    'PERSONALITY':'Personality',
+    'CREED':'Creed',
+    'OBLIGATIONS':'Obligations',
+    'MOTIVATIONS':'Motivations',
+    'NOTES':'Notes',
+  };
+  const CANON_FIELDS = {
+    'HEADER': {
+      'TITLE':'Title',
+      'SPECIES':'Species',
+      'CAREER':'Career',
+      'SPECIALIZATION':'Specialization',
+    },
+    'CHARACTERISTICS': {
+      'BRAWN':'Brawn','AGILITY':'Agility','INTELLECT':'Intellect',
+      'CUNNING':'Cunning','WILLPOWER':'Willpower','PRESENCE':'Presence',
+    },
+    'DERIVED': {
+      'SOAK':'Soak','WOUNDS':'Wounds','STRAIN':'Strain',
+      'DEFENSERANGED':'DefenseRanged','DEFENSEMELEE':'DefenseMelee',
+    },
+  };
+  const caseOfSection = (nameU) => CANON_SECTIONS[nameU] || nameU;
+  const caseOfField   = (secU, fieldU) => (CANON_FIELDS[secU] && CANON_FIELDS[secU][fieldU]) || fieldU;
+  // Sections that are strictly Key: Value; all others are markdown-like.
+  const KV_SECTIONS = new Set(['HEADER','CHARACTERISTICS','DERIVED']);
+
+
+  function xmlEscape(s){
+    return String(s).replace(/[&<>"]/g, ch => (
+      ch === '&' ? '&amp;' :
+      ch === '<' ? '&lt;'  :
+      ch === '>' ? '&gt;'  :
+      '&quot;'
+    ));
+  }
+
+  // Turn a <CharacterSheet> element into fenced custom markdown per rules.
+  function xmlToCustomMarkdown(rootEl){
+    if (!rootEl) return '';
+    const out = [];
+    [...rootEl.children].forEach(secEl => {
+      const tagU = secEl.tagName.toUpperCase();
+      const tagCase = caseOfSection(tagU);
+      const notitle = secEl.hasAttribute('notitle');
+      out.push(`# ${notitle ? '_' : ''}${tagCase}`);
+      const isKV = KV_SECTIONS.has(tagU);
+      if (!isKV){
+        // Emit verbatim text content lines with structural cleanup:
+        // - Uniformly dedent by minimal indent across non-empty lines
+        // - Drop at most ONE leading and ONE trailing structural empty line
+        // - Every remaining empty line is intentional → "____"
+        const raw = (secEl.textContent || '').replace(/\r/g,'');
+        let lines = raw.split('\n');
+
+        // Compute minimal indent across non-empty lines
+        let minIndent = Infinity;
+        for (const l of lines){
+          if (/\S/.test(l)){
+            const m = l.match(/^[ \t]*/)[0];
+            minIndent = Math.min(minIndent, m.length);
+          }
+        }
+        if (!Number.isFinite(minIndent)) minIndent = 0;
+        if (minIndent > 0){
+          const reIndent = new RegExp(`^[ \\t]{0,${minIndent}}`);
+          lines = lines.map(l => l.replace(reIndent, ''));
+        }
+
+        // Drop at most one structural empty at start and end (if present)
+        const hasLeadingStructural = lines.length > 0 && lines[0].trim() === '';
+        const hasTrailingStructural = lines.length > 0 && lines[lines.length - 1].trim() === '';
+        const startIdx = hasLeadingStructural ? 1 : 0;
+        const endCut = hasTrailingStructural ? 1 : 0; // number of lines to drop from end
+        const core = lines.slice(startIdx, lines.length - endCut);
+
+        // Now: every remaining empty line is intentional → "____"
+        core.forEach(line => {
+          // Preserve exact spacing inside non-empty lines (no trimming)
+          if (line.trim().length === 0){
+            out.push('____');
+          } else {
+            out.push(line);
+          }
+        });
+      } else {
+        // KV section: output each element child as "Key: Value" in DOM order (verbatim value)
+        [...secEl.children].forEach(child => {
+          // Only serialize direct element children; ignore stray text nodes
+          const keyU = child.tagName.toUpperCase();
+          const keyCase = caseOfField(tagU, keyU) || keyU;
+          out.push(`${keyCase}: ${child.textContent}`);
+        });
+        // Do not attempt to serialize non-element content in KV sections.
+      }
+      // Add a separating blank after each section (real empty line in editor, not "____")
+      out.push('');
+    });
+    // Return unfenced content
+    return out.join('\n').replace(/\n+$/,'\n');
+  }
+
+  // Parse fenced custom markdown back into XML (innerHTML for <CharacterSheet>)
+  function customMarkdownToXml(fencedText){
+    if (!fencedText) return '';
+    // Extract fenced body if present
+    let body = fencedText;
+    const fenceMatch = body.match(/^```(?:markdown)?\s*\n([\s\S]*?)\n```$/);
+    if (fenceMatch) body = fenceMatch[1];
+    // Normalize CRLF
+    body = body.replace(/\r/g,'');
+    const lines = body.split('\n');
+
+    const sections = [];
+    let current = null;
+    function pushCurrent(){
+      if (!current) return;
+      // Decide representation based on section type:
+      // - KV sections → parse "Key: Value" lines into child tags
+      // - Others     → verbatim text with "____" → blank lines
+      const content = current.lines;
+      const secU = current.name.toUpperCase();
+      const secCase = caseOfSection(secU);
+      const notitleAttr = current.notitle ? ' notitle' : '';
+      const isKV = KV_SECTIONS.has(secU);
+      if (isKV){
+        // Parse only "Key: Value" lines; ignore blanks/others
+        const kvPairs = [];
+        for (const l of content){
+          const m = l.match(/^([^:\n]+):\s*(.*)$/);
+          if (!m) continue;
+          kvPairs.push([m[1], m[2]]);
+        }
+        const inner = kvPairs.map(([k,v])=>{
+          const kU = k.toUpperCase().trim();
+          const kCase = caseOfField(secU, kU) || k.trim();
+          return `<${kCase}>${xmlEscape(v)}</${kCase}>`;
+        }).join('');
+        // If no pairs, still emit empty section
+        if (inner){
+          sections.push(`<${secCase}${notitleAttr}>\n${inner}\n</${secCase}>`);
+        } else {
+          sections.push(`<${secCase}${notitleAttr}>\n</${secCase}>`);
+        }
+      } else {
+        // Convert "____" back to actual blank lines; leave other lines verbatim
+        // BUT: ignore plain empty separator lines that sit before/after content,
+        // and drop any remaining real-empty lines entirely (only '____' counts).
+        let body = content.slice();
+        // Trim leading/trailing real-empty lines
+        while (body.length && body[0].trim() === '') body.shift();
+        while (body.length && body[body.length - 1].trim() === '') body.pop();
+        // Remove any internal real-empty lines; only '____' denotes intentional blanks
+        body = body.filter(l => l.trim() !== '');
+        // Now map '____' to real blank lines; keep other lines verbatim
+        const restored = body.map(l => (l.trim() === '____' ? '' : l)).join('\n');
+        sections.push(`<${secCase}${notitleAttr}>\n${xmlEscape(restored)}\n</${secCase}>`);
+      }
+      current = null;
+    }
+
+    for (let i=0;i<lines.length;i++){
+      const line = lines[i];
+      const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
+      if (h){
+        pushCurrent();
+        current = { name: h[2], notitle: !!h[1], lines: [] };
+        continue;
+      }
+      if (!current){
+        // Ignore preamble noise before first section
+        continue;
+      }
+      current.lines.push(line);
+    }
+    pushCurrent();
+    return sections.join('\n\n');
+  }
+
+  // ===== Editor caret → section detection & scroll ===========================
+  // Gate scroll sync until user interacts / explicit events.
+  let __allowCaretSync = false;
+  function currentEditorSectionName(text, caretPos){
+    try{
+      // consider text up to caret; find last header line before caret
+      const upTo = text.slice(0, caretPos);
+      const lines = upTo.split('\n');
+      for (let i = lines.length - 1; i >= 0; i--){
+        const line = lines[i];
+        const m = line && line.match(/^#\s+_?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
+        if (m){
+          const nameU = (m[1] || '').toUpperCase();
+          // Map to canonical case using existing helper
+          const cased = (typeof caseOfSection === 'function') ? caseOfSection(nameU) : m[1];
+          return cased || null;
+        }
+      }
+      return null;
+    } catch(e){
+      return null;
+    }
+  }
+  function scrollRenderedSectionIntoView(secCase){
+    if (!secCase) return;
+    try{
+      // Cards/sections are tagged with data-section, historically using UPPERCASE tagName.
+      // Try canonical case first, then UPPERCASE, then lowercase for robustness.
+      let target = app.querySelector(`[data-section="${secCase}"]`);
+      if (!target){
+        const up = secCase.toUpperCase();
+        target = app.querySelector(`[data-section="${up}"]`);
+      }
+      if (!target){
+        const lo = secCase.toLowerCase();
+        target = app.querySelector(`[data-section="${lo}"]`);
+      }
+      if (target){
+        target.scrollIntoView({ block:'nearest', behavior:'smooth' });
+      }
+    } catch(e){
+      /* no-op */
+    }
+  }
+  function syncScrollToCaret(){
+    if (!__allowCaretSync) return;
+    if (!ta) return;
+    const name = currentEditorSectionName(ta.value, ta.selectionStart || 0);
+    if (name) scrollRenderedSectionIntoView(name);
+  }
+  function setEditorCaretToStart(){
+    try{
+      ta.setSelectionRange(0,0);
+      ta.scrollTop = 0;
+    }catch(_){}
+  }
+
+  // ===== URL hash persistence helpers (base64url of editor text) ============
+  function toBase64UrlUtf8(str){
+    try{
+      const enc = new TextEncoder().encode(str);
+      // Convert bytes → binary string in chunks to avoid call stack blowups
+      let bin = '';
+      const CHUNK = 0x8000;
+      for (let i=0; i<enc.length; i+=CHUNK){
+        bin += String.fromCharCode.apply(null, enc.subarray(i, i+CHUNK));
+      }
+      const b64 = btoa(bin);
+      return b64.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    } catch(e){
+      console.warn('[hash] Failed to encode to base64url:', e);
+      return '';
+    }
+  }
+  function fromBase64UrlUtf8(b64url){
+    try{
+      const b64 = b64url.replace(/-/g,'+').replace(/_/g,'/');
+      const padLen = (4 - (b64.length % 4)) % 4;
+      const padded = b64 + (padLen ? '='.repeat(padLen) : '');
+      const bin = atob(padded);
+      const bytes = new Uint8Array(bin.length);
+      for (let i=0; i<bin.length; i++){ bytes[i] = bin.charCodeAt(i); }
+      return new TextDecoder().decode(bytes);
+    } catch(e){
+      console.warn('[hash] Failed to decode base64url:', e);
+      return null;
+    }
+  }
+  function updateHashFromEditor(editorText){
+    const encoded = toBase64UrlUtf8(editorText);
+    const base = location.pathname + location.search;
+    const url = encoded ? (base + '#' + encoded) : base; // allow clearing if empty
+    try{
+      history.replaceState(null, '', url);
+    } catch(e){
+      console.warn('[hash] replaceState failed; falling back to location.hash:', e);
+      try{
+        location.hash = encoded;
+      } catch(e2){
+        console.warn('[hash] Failed to set location.hash:', e2);
+      }
+    }
+  }
+  function tryLoadFromHashIntoEditor(textarea){
+    const raw = (location.hash || '').replace(/^#/, '');
+    if (!raw) return false;
+    const decoded = fromBase64UrlUtf8(raw);
+    if (decoded == null){
+      console.warn('[hash] Hash present but could not be decoded; leaving defaults intact.');
+      return false;
+    }
+    textarea.value = decoded;
+    return true;
+  }
+
+  // Parse editor → XML → render; on success, update the hash.
+  function doRenderFromEditor(){
+    let xmlInner = '';
+    try{
+      xmlInner = customMarkdownToXml(ta.value);
+    } catch(e){
+      console.warn('[render] Editor parse failed; not updating view/hash:', e);
+      return false;
+    }
+    try{
+      const root = document.createElement('CharacterSheet');
+      root.innerHTML = xmlInner;
+      ensureTalentDeltas(root); // keep deltas in sync with user edits before we render
+      // Append temporarily so all existing code that queries document still works
+      // (it will be removed by renderFromRoot)
+      document.body.appendChild(root);
+      renderFromRoot(root);
+      // Only on successful render do we persist to hash
+      updateHashFromEditor(ta.value);
+      syncScrollToCaret();
+      return true;
+    } catch(e){
+      console.warn('[render] Rendering failed; not updating hash:', e);
+      return false;
+    }
+  }
+
+  // ===== Editor wiring =====
+  const tab   = document.getElementById('editorTab');
+  const panel = document.getElementById('editorPanel');
+  const wrap  = document.querySelector('.wrap');
+  const ta    = document.getElementById('editorText');
+
+  // Seed textarea with the custom fenced markdown, translated from current XML
+  try{
+    ta.value = xmlToCustomMarkdown(initialRoot);
+  } catch(e){ ta.value = ''; }
+  // Place caret at start to avoid initial "scroll to last section".
+  setEditorCaretToStart();
+
+  // If a valid hash is present, load it into the editor and render from that,
+  // ignoring the embedded XML (backward compatible fallback otherwise).
+  (function(){
+    if (tryLoadFromHashIntoEditor(ta)){
+      setEditorCaretToStart(); // keep caret at top on boot
+      doRenderFromEditor();    // scroll sync is suppressed until user interacts
+    }
+  })();
+
+  // ---- One-frame px snap → animate to vw; reverse on close ----
+  const PANEL_SHIFT_VW = 52.25;
+  let onWrapTransitionEnd = null;
+
+  function uiZoom(){
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom').trim();
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+  function visualRightGapPx(){
+    const r = wrap.getBoundingClientRect();
+    return Math.max(0, Math.round(window.innerWidth - r.right));
+  }
+  function snapshotAutoRightMarginPx(){
+    const m = getComputedStyle(wrap).marginRight; // often returns used px even when 'auto'
+    return parseFloat(m) || 0;
+  }
+  function nextFrame(fn){
+    requestAnimationFrame(fn);
+  }
+  function waitForWrapTransition(done){
+    if (onWrapTransitionEnd) wrap.removeEventListener('transitionend', onWrapTransitionEnd);
+    onWrapTransitionEnd = (e) => {
+      if (e.propertyName !== 'margin-right') return;
+      wrap.removeEventListener('transitionend', onWrapTransitionEnd);
+      onWrapTransitionEnd = null;
+      done && done();
+    };
+    wrap.addEventListener('transitionend', onWrapTransitionEnd);
+  }
+
+  let closedPanelAutoRightMarginPx;
+  function openPanel(){
+    // 1) replace auto with current px (compensated), for exactly one frame
+    wrap.style.marginLeft  = 'auto';
+    // 1) snapshot the centered 'auto' right margin in px while the panel is still closed
+    closedPanelAutoRightMarginPx = snapshotAutoRightMarginPx();
+    wrap.style.marginRight = closedPanelAutoRightMarginPx + 'px';
+    // 2) next frame, animate to vw
+    nextFrame(() => {
+      wrap.style.marginRight = PANEL_SHIFT_VW + 'vw';
+    });
+
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden','false');
+    ta.focus();
+  }
+  function closePanel(){
+    const targetPx = closedPanelAutoRightMarginPx;
+
+    // 2) start BOTH animations together
+    //    - wrap animates margin-right back to the centered px snapshot
+    //    - panel animates out (remove 'open' flips transform to translateX(100%))
+    wrap.style.marginRight = targetPx + 'px';
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden','true');
+
+    // 3) wait for BOTH transitions to finish, then clear inline styles
+    let wrapDone = false, panelDone = false;
+
+    const onWrapEnd = (e) => {
+      if (e.propertyName !== 'margin-right') return;
+      wrap.removeEventListener('transitionend', onWrapEnd);
+      wrapDone = true;
+      maybeCleanup();
+    };
+
+    const onPanelEnd = (e) => {
+      if (e.propertyName !== 'transform') return;
+      panel.removeEventListener('transitionend', onPanelEnd);
+      panelDone = true;
+      maybeCleanup();
+    };
+
+    function maybeCleanup(){
+      if (!(wrapDone && panelDone)) return;
+      // restore auto margins after both animations complete
+      wrap.style.marginRight = '';
+      // no need to touch margin-left
+    }
+
+    wrap.addEventListener('transitionend', onWrapEnd);
+    panel.addEventListener('transitionend', onPanelEnd);
+  }
+
+  tab.addEventListener('click', () => {
+    if (panel.classList.contains('open')) closePanel(); else openPanel();
+  });
+
+  // Debounced live re-render as the user types
+  let tId = null;
+  function scheduleRender(){
+    if (tId) cancelAnimationFrame(tId);
+    tId = requestAnimationFrame(()=>{
+      tId = null;
+      // Only on successful render do we update the URL hash inside doRenderFromEditor()
+      doRenderFromEditor();
+    });
+  }
+  ta.addEventListener('input', scheduleRender);
+
+  // Scroll sync on caret moves (non-input): clicks, arrows, selections.
+  ta.addEventListener('click', () => {
+    __allowCaretSync = true;
+    syncScrollToCaret();
+  });
+  ta.addEventListener('keyup', () => {
+    __allowCaretSync = true;
+    syncScrollToCaret();
+  });
+  // Mark user intent on input and then render (which triggers sync internally).
+  ta.addEventListener('input', () => {
+    __allowCaretSync = true;
+    scheduleRender();
+  });
+  document.addEventListener('selectionchange', () => {
+    if (document.activeElement === ta) syncScrollToCaret();
+  });
+
+  // React to external hash changes: if decodes, replace editor content and re-render.
+  window.addEventListener('hashchange', () => {
+    const raw = (location.hash || '').replace(/^#/, '');
+    if (!raw){
+      // Empty hash → do nothing (leave current editor/render as-is)
+      return;
+    }
+    const decoded = fromBase64UrlUtf8(raw);
+    if (decoded == null){
+      console.warn('[hash] hashchange with malformed hash; ignoring.');
+      return;
+    }
+    ta.value = decoded;
+    __allowCaretSync = true; // user-triggered navigation: allow scroll sync
+    doRenderFromEditor();
+  });
+
+})();
+</script>
+
+</body>
+</html>
