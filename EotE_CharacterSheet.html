@@ -808,7 +808,7 @@
   })();
 
   function renderMarkdownSection(title, el, opts = {}){
-    const { pClass = '', injectCredits = false, addDiceLegend = false } = opts;
+    const { pClass = '', injectCredits = false, modeSkillsTable = false } = opts;
 
     const sec = mkCard(title, el);
     const { hasContent, lines } = sectionLines(el, { minLinesIfEmpty: 0 });
@@ -895,6 +895,35 @@
       const header = rows[0].split('|').map(s=>s.trim());
       let body = rows.slice(1);
 
+      // Skills augmentation: when enabled, add Stat + Dice Pool columns automatically.
+      const isSkillsSection = el && el.tagName === 'SKILLS';
+      const augmentSkills = !!modeSkillsTable && isSkillsSection;
+
+      // Build characteristic values and skill→stat mapping if we are augmenting
+      let ch = null;
+      let skillToStat = null;
+      if (augmentSkills){
+        ch = {
+          Br: parseInt(document.querySelector('CharacterSheet > Characteristics > Brawn')?.textContent||'0',10),
+          Ag: parseInt(document.querySelector('CharacterSheet > Characteristics > Agility')?.textContent||'0',10),
+          Int: parseInt(document.querySelector('CharacterSheet > Characteristics > Intellect')?.textContent||'0',10),
+          Cun: parseInt(document.querySelector('CharacterSheet > Characteristics > Cunning')?.textContent||'0',10),
+          Will: parseInt(document.querySelector('CharacterSheet > Characteristics > Willpower')?.textContent||'0',10),
+          Pr: parseInt(document.querySelector('CharacterSheet > Characteristics > Presence')?.textContent||'0',10),
+        };
+        const pairs = [
+          ['Astrogation','Int'],['Athletics','Br'],['Charm','Pr'],['Coercion','Will'],['Computers','Int'],
+          ['Cool','Pr'],['Coordination','Ag'],['Deception','Cun'],['Discipline','Will'],['Leadership','Pr'],
+          ['Mechanics','Int'],['Medicine','Int'],['Negotiation','Pr'],['Perception','Cun'],['Piloting (Planetary)','Ag'],
+          ['Piloting (Space)','Ag'],['Resilience','Br'],['Skulduggery','Cun'],['Stealth','Ag'],['Streetwise','Cun'],
+          ['Survival','Cun'],['Vigilance','Will'],
+          ['Brawl','Br'],['Gunnery','Ag'],['Melee','Br'],['Ranged (Light)','Ag'],['Ranged (Heavy)','Ag'],
+          ['Knowledge (Core Worlds)','Int'],['Knowledge (Education)','Int'],['Knowledge (Lore)','Int'],
+          ['Knowledge (Outer Rim)','Int'],['Knowledge (Underworld)','Int'],['Knowledge (Xenology)','Int'],
+        ];
+        skillToStat = Object.fromEntries(pairs);
+      }
+
       // "_______" immediately after header → restore last-row border
       let withLastBorder = false;
       if (body.length && /^_+$/.test(body[0].replace(/\s+/g,''))){
@@ -909,6 +938,20 @@
         return acc;
       }, []);
 
+      // If augmenting Skills, rewrite header and remember indices
+      let idxSkill = -1, idxCareer = -1, idxRank = -1;
+      if (augmentSkills){
+        idxSkill  = header.findIndex(h=>/^skill$/i.test(h));
+        idxCareer = header.findIndex(h=>/^career$/i.test(h));
+        idxRank   = header.findIndex(h=>/^rank$/i.test(h));
+        if (idxSkill !== -1 && idxRank !== -1){
+          header.splice(idxSkill + 1, 0, 'Stat'); // insert after Skill
+          header.push('Dice Pool');               // append at end
+          diceColIdx.length = 0;
+          diceColIdx.push(header.length - 1);     // Dice Pool is the last column
+        }
+      }
+
       const thead = `
         <thead>
           <tr>${header.map(h=>`<th>${md2html(h)}</th>`).join('')}</tr>
@@ -917,6 +960,22 @@
 
       const tbody = body.map(line=>{
         const cells = line.split('|').map(s=>s.trim());
+
+        // For Skills: derive Stat and Dice Pool and inject into row
+        if (augmentSkills && idxSkill !== -1 && idxRank !== -1){
+          const name = (cells[idxSkill]||'').trim();
+          const statAbbr = (skillToStat && skillToStat[name]) || '';
+          const statVal = statAbbr ? (ch[statAbbr] || 0) : 0;
+          const rankVal = parseInt(cells[idxRank]||'0',10) || 0;
+          const prof = Math.min(statVal, rankVal);
+          const abil = Math.max(statVal, rankVal) - prof;
+          const parts = [];
+          if (prof > 0) parts.push(`${prof} Proficiency`);
+          if (abil > 0) parts.push(`${abil} Ability`);
+          const diceText = parts.join(' + ');
+          cells.splice(idxSkill + 1, 0, statAbbr);
+          cells.push(diceText);
+        }
         while (cells.length < header.length) cells.push('');
 
         const tds = cells.map((val,i)=>{
@@ -949,7 +1008,8 @@
         </table>
       `);
 
-      if (addDiceLegend){
+      // Show legend only when augmenting the Skills table
+      if (augmentSkills){
         const legend=document.createElement('div'); legend.className='legend';
         legend.appendChild(makeD12()); legend.appendChild(document.createTextNode('Proficiency'));
         legend.appendChild(makeD8());  legend.appendChild(document.createTextNode('Ability'));
@@ -1088,7 +1148,7 @@
 
   function renderGear(el){         renderMarkdownSection('Gear', el, { injectCredits:true }); }
   function renderWeapons(el){      renderMarkdownSection('Weapons', el); }
-  function renderSkills(el){       renderMarkdownSection('Skills', el, { addDiceLegend:true }); }
+  function renderSkills(el){       renderMarkdownSection('Skills', el, { modeSkillsTable:true }); }
   function renderCritical(el){
     const isDroid = text(document.querySelector('CharacterSheet > Header > Species')).trim().toLowerCase() === 'droid';
     const title = isDroid ? 'Critical Defects' : 'Critical Injuries';
