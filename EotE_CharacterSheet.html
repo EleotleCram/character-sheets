@@ -477,6 +477,7 @@
     overflow:auto;
     padding: 12px 14px 18px;
     font: 12pt/1.45 "DejaVu Sans V1", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+    line-height: 2;
     color: var(--ink); background: #fff;
     display:none;
   }
@@ -605,36 +606,92 @@
   <textarea id="editorText" spellcheck="false"></textarea>
   <div class="editor-tab" id="helpTab"><span>Help</span></div>
   <div id="helpContent" class="help-pane" aria-label="Help">
-    <h2>Character Sheet – Help</h2>
-    <p>This sheet is driven by a simple source block that you can edit via the <b>Edit</b> tab. The right-hand panel shows either the editor or this help.</p>
-    <h3>Editing Basics</h3>
+    <h2>Edge of the Empire Character Sheet – Help</h2>
+    <p>This is a printable character sheet with a built-in editor. Click <b>Edit</b> to change the content; the page updates live. Click <b>Help</b> to come back here.</p>
+
+    <h3>What it does for you</h3>
     <ul>
-      <li>Sections map to XML-like tags: <code>&lt;Header&gt;</code>, <code>&lt;Skills&gt;</code>, <code>&lt;Gear&gt;</code>, etc.</li>
-      <li><b>Header</b>, <b>Characteristics</b>, and <b>Derived</b> are <i>Key: Value</i> fields.</li>
-      <li>Other sections are <b>verbatim</b> text. Tables use pipes (<code>|</code>), lists use <code>*</code>.</li>
-      <li>Blank lines are preserved via <code>____</code> (four+ underscores) inside the editor.</li>
-      <li>“<code>D12</code>” and “<code>D8</code>” in text render as dice icons.</li>
+      <li><b>Auto-calculates</b> Wounds, Strain, Soak breakdowns, and <b>dice pools</b> for skills.</li>
+      <li>Shows <b>write-in lines</b> for things you track at the table (current wounds, notes, credits, etc.).</li>
+      <li>Builds a tidy, <b>print-ready</b> layout (A4 by default) and a double-sided <b>inlay</b> with remaining skills.</li>
+      <li>Encodes your changes in the <b>URL</b> so you can bookmark/share your sheet.</li>
     </ul>
-    <h3>Skills Table</h3>
+
+    <h3>Quick start</h3>
     <ul>
-      <li>Inside <code>&lt;Skills&gt;</code> write a table with columns: <b>Skill | Career | Rank</b>.</li>
-      <li>On render, the sheet appends <b>Stat</b> and a visual <b>Dice Pool</b> at the end.</li>
-      <li>Dice rule: start with Ability = linked characteristic; replace up to <i>Rank</i> with Proficiency.</li>
-      <li>When editing, those derived columns are stripped back out automatically.</li>
+      <li>Open <b>Edit</b>. Each section (Header, Characteristics, Gear, Skills, etc.) is clearly labeled.</li>
+      <li>Type values where it looks like <i>Key: Value</i> (e.g., <i>Species: Human</i>). These are the more form-like sections.</li>
+      <li>Other sections are more free-form: you can write paragraphs, bullet lists, or simple tables.</li>
     </ul>
-    <h3>Derived Stats</h3>
+
+    <h3>Form-like vs free-form sections</h3>
     <ul>
-      <li>Wounds/Strain totals show as “<i>__ of N</i>” where <code>N = 10 + Stat + Talent</code>. If you type new totals, talent deltas adjust.</li>
-      <li>Gear text like “<code>+1 soak</code>” contributes to the Soak breakdown.</li>
+      <li><b>Form-like</b>: <i>Header</i>, <i>Characteristics</i>, <i>Derived</i>. Write one thing per line like <code>Species: Human</code> or <code>Brawn: 3</code>.</li>
+      <li><b>Free-form</b>: everything else (Gear, Weapons, Skills, Backstory, etc.). You can mix paragraphs, lists, and tables.</li>
     </ul>
-    <h3>Narrow Skill Inserts</h3>
+
+    <h3>Lists &amp; two columns</h3>
     <ul>
-      <li>Two slim cards list any skills not in your main table, with computed dice pools.</li>
+      <li><b>Single-column bullets</b>: start a line with <code>* </code> (asterisk + space).
+        <div><code>* Stimpacks ×3</code></div>
+      </li>
+      <li><b>Two-column lists</b> (great for Gear): separate left and right with a vertical bar <code>|</code>.
+        <div><code>* Comlink | * Light Blaster Pistol</code></div>
+        <div><small>Tip: you can put a label and a fill-in line by ending with underscores, e.g. <code>* Credits: ____</code></small></div>
+      </li>
+      <li><b>Consumables</b>: write <code>×3</code> after an item to get three little checkboxes.</li>
     </ul>
-    <h3>URL &amp; New</h3>
+
+    <h3>Tables</h3>
+    <p>Type tables with pipes <code>|</code> between cells, one row per line:</p>
+    <div>
+<code style="line-height: 1.5;"><pre>Weapon               | Skill          | Damage | Range  | Crit | Special
+Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</pre></code></div>
     <ul>
-      <li>Your edits are encoded in the URL hash (share the link!).</li>
-      <li><b>New</b> starts a fresh sheet (pushes the current URL into history first so Back returns).</li>
+      <li><b>Skills</b>: use three columns exactly: <code>Skill | Career | Rank</code>. The sheet will <i>add</i> the <b>Stat</b> and <b>Dice Pool</b> columns for you when it displays.</li>
+      <li>If you ever copy text back from the page into the editor, those extra Skill columns are ignored safely.</li>
+    </ul>
+
+    <h3>Basic formatting</h3>
+    <ul>
+      <li><b>Bold</b>: wrap words in asterisks: <code>*Bounty*</code> → <b>Bounty</b>.</li>
+      <li><b>Blank lines</b>: type <code>____</code> (four underscores) on a line by itself to force an extra blank line.</li>
+      <li><b>Dice icons</b>: typing <code>D12</code> or <code>D8</code> turns into the corresponding icon.</li>
+    </ul>
+
+    <h3>Derived stats (Wounds, Strain, Soak)</h3>
+    <ul>
+      <li><b>Wounds</b> and <b>Strain</b> totals are based on your current characteristics (Brawn / Willpower). They show as “<i>__ of N</i>”.</li>
+      <li><b>How to reflect talent increases</b>: if your talent tree raises your Wounds or Strain cap, simply type the new total number in the <b>Derived</b> section. The sheet treats the difference as a permanent bonus and keeps using it automatically even if you later change Brawn/Willpower.</li>
+      <li><b>Soak</b> shows a breakdown. If your Gear text includes things like <code>+1 soak</code>, that’s added to Brawn to reach your total.</li>
+      <li><b>Defense</b> (Ranged/Melee) is whatever you type in; it’s not auto-calculated.</li>
+      <li>If your species is “Droid”, the <i>Critical Injuries</i> card automatically labels itself <i>Critical Defects</i>, and “Wounds” shows as “Defects”.</li>
+    </ul>
+
+    <h3>Skill dice pools (automatic)</h3>
+    <ul>
+      <li>List skills in the <b>Skills</b> table using: <code>Skill | Career | Rank</code>.</li>
+      <li>The sheet adds the linked characteristic and shows the resulting <b>dice pool</b> as icons. You don’t need to manage the math yourself.</li>
+      <li>Any official skill not listed in your table appears on the narrow inlay card with its computed dice pool.</li>
+    </ul>
+
+    <h3>Section titles &amp; order</h3>
+    <ul>
+      <li>You can <b>reorder sections</b> freely in the editor; the page follows your order.</li>
+      <li>You can <b>hide a section’s title</b> (for a tighter look) by writing its header with an underscore prefix in the editor (example: <code># _Weapons</code>). Use sparingly so the page remains readable.</li>
+    </ul>
+
+    <h3>Printing &amp; inlay</h3>
+    <ul>
+      <li>The layout is tuned for <b>A4</b> and will auto-scale so the inlay fits neatly. (Sorry U.S. &mdash; Letter support might be added in the future.)</li>
+      <li>The vertical dashed line is a <b>fold guide</b> and both sides show the same information.</li>
+      <li>Everything is designed to be <b>printer-friendly</b> with consistent line weights.</li>
+    </ul>
+
+    <h3>Saving, sharing &amp; starting fresh</h3>
+    <ul>
+      <li>Your editor text is stored in the <b>URL</b>. Bookmark it or share it to send your exact sheet to others.</li>
+      <li>Click <b>New</b> to start a fresh sheet (your current URL is kept in history so the Back button returns to it).</li>
     </ul>
   </div>
 </div>
