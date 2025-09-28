@@ -24,7 +24,8 @@
     --page-guide-thickness: 0.30mm;
     --page-guide-opacity: .18;
 
-    --bg:#ffffff;        /* page background */
+    --page-bg:#ffffff;   /* page background */
+    --viewer-bg:#e7e7e7; /* viewer background */
     --panel:#ffffff;     /* card/panel background */
     --ink:#111111;       /* primary text */
     --muted:#555555;     /* secondary text */
@@ -34,7 +35,7 @@
 
   /* Base (use physical units so screen ≈ print; scale with --ui-scale) */
   html,body{
-    background:var(--bg); color:var(--ink);
+    background:var(--page-bg); color:var(--ink);
     font-family:"DejaVu Sans V1",system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
     font-size: calc(11pt * var(--ui-scale));
     line-height: 1.4;
@@ -54,6 +55,13 @@
   }
 
   @media screen {
+    html,body{
+      background:var(--viewer-bg);
+    }
+    /* On screen, the simulated paper is full A4 width */
+    .wrap{
+      width: 210mm;
+    }
     /* Keep page size the same, but scale the content on screen visually */
     .wrap{
       transform: scale(var(--ui-zoom));
@@ -69,6 +77,54 @@
       );
       background-size: 100% var(--printable-height);
       background-repeat: repeat-y;
+    }
+    /* Screen-only pagination chrome */
+    #app{
+      /* center pages stack in the wrap */
+      display: block;
+    }
+    .pages{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: calc(6mm * var(--ui-scale));
+      padding: calc(6mm * var(--ui-scale)) 0;
+    }
+    /* A "paper" that matches A4 (outer); inner adds margin padding */
+    .page{
+      background: var(--page-bg);
+      width: 210mm;
+      height: 297mm;
+      padding: 0;
+
+      box-shadow: 0 1.2mm 4mm rgba(0,0,0,.18);
+      border: calc(0.20mm * var(--ui-scale)) solid #ddd;
+      overflow: hidden;            /* no partial spillover */
+      position: relative;
+    }
+    /* Margin simulation is on the inner, so flow area matches printable box */
+    .page__inner{
+      position: relative;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      padding: var(--page-margin);
+      overflow: hidden; /* we clip visually; measurement still uses scrollHeight */
+    }
+    .card:first-child{
+      margin-top:0;
+    }
+    .card:last-child{
+      margin-bottom:0;
+    }
+  }
+
+  /* Ensure print is unaffected by screen pagination wrappers */
+  @media print{
+    .pages{ display:block; padding:0; }
+    .page{
+      width:auto; height:auto; overflow:visible;
+      background: transparent; box-shadow:none; border:none;
     }
   }
 
@@ -1559,6 +1615,8 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
 
     // Remove the source node to keep DOM clean (render relies on it during this pass)
     root.remove();
+    // After the full content is in #app, paginate visually (screen only)
+    simulatePagination();
   }
 
   // ===== Initial boot: capture source → render once =====
@@ -1566,6 +1624,78 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   const initialInner = initialRoot ? initialRoot.innerHTML : '';
   if (initialRoot) ensureTalentDeltas(initialRoot);
   renderFromRoot(initialRoot);
+
+  // --- Screen-only pagination (packs cards into fixed-height "paper" pages) --
+  function simulatePagination(){
+    try{
+      if (!window.matchMedia || !window.matchMedia('screen').matches) return;
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      // If already paginated, unwrap to raw items so we can repack cleanly
+      const first = app.firstElementChild;
+      if (first && first.classList.contains('pages')){
+        const priorPages = first;
+        const items = Array.from(priorPages.querySelectorAll(':scope > .page > .page__inner > *'));
+        app.innerHTML = '';
+        for (const n of items) app.appendChild(n);
+      }
+
+      // Collect items to paginate (element children only)
+      const items = Array.from(app.children).filter(n => n.nodeType === 1);
+      if (!items.length) return;
+
+      // Build pages wrapper
+      const pages = document.createElement('div');
+      pages.className = 'pages';
+      app.innerHTML = '';
+      app.appendChild(pages);
+
+      function newPage(){
+        const p = document.createElement('div');
+        p.className = 'page';
+        const inner = document.createElement('div');
+        inner.className = 'page__inner';
+        p.appendChild(inner);
+        pages.appendChild(p);
+        return inner;
+      }
+
+      let inner = newPage();
+      // Allow a tiny bottom "slop" so borderline cards that print on the same page
+      // don't get kicked to the next simulated page due to px rounding.
+      const TOL = 2; // px
+
+      for (const node of items){
+        inner.appendChild(node);
+        // If it overflows, move to a new page and place there
+        const overflow = inner.scrollHeight - inner.clientHeight;
+        if (overflow > TOL){
+          inner.removeChild(node);
+          inner = newPage();
+          inner.appendChild(node);
+        }
+      }
+
+      // Bind (once) to update pages on resize/font load
+      if (!window.__pagesResizeBound){
+        window.__pagesResizeBound = true;
+        window.addEventListener('resize', () => {
+          // Debounce with rAF to align with layout
+          if (window.__pagesRaf) cancelAnimationFrame(window.__pagesRaf);
+          window.__pagesRaf = requestAnimationFrame(() => {
+            window.__pagesRaf = null;
+            simulatePagination();
+          });
+        });
+        if (document.fonts && document.fonts.ready){
+          document.fonts.ready.then(() => simulatePagination());
+        }
+      }
+    } catch(e){
+      console.warn('[pages] simulatePagination failed:', e);
+    }
+  }
 
   // ===== Custom Syntax (XML ↔︎ fenced `markdown`) ============================
   // FORMAT SUMMARY (as specified, without fencing)
