@@ -19,6 +19,10 @@
     --ui-zoom: 1.15;
 
     --page-margin: 7mm;
+    --page-height: 297mm; /* A4 height */
+    --printable-height: calc(var(--page-height) - 2 * var(--page-margin));
+    --page-guide-thickness: 0.30mm;
+    --page-guide-opacity: .18;
 
     --bg:#ffffff;        /* page background */
     --panel:#ffffff;     /* card/panel background */
@@ -55,6 +59,16 @@
       transform: scale(var(--ui-zoom));
       transform-origin: top center;
       transition: margin-right 220ms ease-out;
+      /* Screen-only page-break guides (simulate pagination): a faint horizontal
+         rule repeats every printable page height (A4 minus top/bottom margins). */
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent, transparent calc(var(--printable-height) - var(--page-guide-thickness)),
+        rgba(0,0,0,var(--page-guide-opacity)) calc(var(--printable-height) - var(--page-guide-thickness)),
+        rgba(0,0,0,var(--page-guide-opacity)) var(--printable-height)
+      );
+      background-size: 100% var(--printable-height);
+      background-repeat: repeat-y;
     }
   }
 
