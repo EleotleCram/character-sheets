@@ -945,8 +945,9 @@
         idxCareer = header.findIndex(h=>/^career$/i.test(h));
         idxRank   = header.findIndex(h=>/^rank$/i.test(h));
         if (idxSkill !== -1 && idxRank !== -1){
-          header.splice(idxSkill + 1, 0, 'Stat'); // insert after Skill
-          header.push('Dice Pool');               // append at end
+          // Append Stat and Dice Pool at the END of the table
+          header.push('Stat');
+          header.push('Dice Pool');
           diceColIdx.length = 0;
           diceColIdx.push(header.length - 1);     // Dice Pool is the last column
         }
@@ -975,7 +976,8 @@
           if (prof > 0) parts.push(`${prof} Proficiency`);
           if (abil > 0) parts.push(`${abil} Ability`);
           const diceText = parts.join(' + ');
-          cells.splice(idxSkill + 1, 0, statAbbr);
+          // Append derived columns at the end
+          cells.push(statAbbr);
           cells.push(diceText);
         }
         while (cells.length < header.length) cells.push('');
@@ -1570,6 +1572,50 @@
         // BUT: ignore plain empty separator lines that sit before/after content,
         // and drop any remaining real-empty lines entirely (only '____' counts).
         let body = content.slice();
+        // === Special handling: strip augmented trailing columns in Skills ===
+        if (secU === 'SKILLS'){
+          // We will detect a pipe table and, if the trailing header cells are
+          // 'Stat' and/or 'Dice Pool', drop those trailing columns from all rows.
+          const hasPipe = body.some(l => l.includes('|'));
+          if (hasPipe){
+            // Extract only the non-empty table lines (keep original order)
+            const tableLines = body.filter(l => l.trim() !== '');
+            // Find header (first line containing '|')
+            const hIdx = tableLines.findIndex(l => l.includes('|'));
+            if (hIdx !== -1){
+              const headerLine = tableLines[hIdx];
+              const headerCells = headerLine.split('|').map(s=>s.trim());
+              // Determine how many trailing cols to strip (case-insensitive)
+              let stripCount = 0;
+              const last = headerCells[headerCells.length - 1] || '';
+              const last2 = headerCells[headerCells.length - 2] || '';
+              const isDice = /^dice\s*pool$/i.test(last);
+              const isStat = /^stat$/i.test(isDice ? last2 : last);
+              if (isDice) stripCount++;
+              if (isStat) stripCount++;
+              if (stripCount > 0){
+                // Build a mapping of original line → stripped line for table lines
+                const stripOneLine = (line) => {
+                  if (!line.includes('|')) return line;
+                  const cells = line.split('|').map(s=>s.trim());
+                  // Only strip if this row has at least stripCount extra cells
+                  const newCells = cells.slice(0, Math.max(0, cells.length - stripCount));
+                  return newCells.join(' | ');
+                };
+                // Replace only the lines within body that are table lines with stripped versions.
+                // We reconstruct body by mapping each original line: if it's part of the table,
+                // transform; otherwise leave as-is.
+                let seenTableCount = 0;
+                body = body.map(origLine => {
+                  if (!origLine.includes('|')) return origLine;
+                  // Determine if this is a table line relative to the first header
+                  // We treat any line with '|' after the header as part of the table.
+                  return stripOneLine(origLine);
+                });
+              }
+            }
+          }
+        }
         // Trim leading/trailing real-empty lines
         while (body.length && body[0].trim() === '') body.shift();
         while (body.length && body[body.length - 1].trim() === '') body.pop();
