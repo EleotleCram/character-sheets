@@ -1029,25 +1029,8 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   function makeMissingCidBox(dim, hex, rehydrate){
     const outer = document.createElement('span');
     outer.innerHTML = `
-      <span style="display:inline-flex;align-items:center;justify-content:center;${dim.widthMM?`width:${dim.widthMM}mm;`:''}${dim.heightMM?`height:${dim.heightMM}mm;`:''}max-width:120mm;box-sizing:border-box;border:0.3mm solid #bbb;color:#777;font-size:90%;padding:2mm;gap:4mm;">
-        <span style="opacity:.85">Not stored locally<br><small>cid:sha256-${hex}</small></span>
-        <button type="button" style="all:unset;cursor:pointer;border:0.3mm solid #bbb;border-radius:4px;padding:2px 6px;font-size:90%;">Attach image</button>
-      </span>
+      <span style="display:inline-flex;align-items:center;justify-content:center;${dim.widthMM?`width:${dim.widthMM}mm;`:''}${dim.heightMM?`height:${dim.heightMM}mm;`:''}max-width:120mm;box-sizing:border-box;border:0.3mm solid #bbb;color:#777;font-size:90%;padding:2mm;gap:4mm;"><span style="opacity:.85">Not stored locally<br><small>cid:sha256-${hex}</small></span></span>
     `;
-    outer.querySelector('button')?.addEventListener('click', () => {
-      const input = document.createElement('input');
-      input.type='file'; input.accept='image/*'; input.multiple=false; input.click();
-      input.onchange = async () => {
-        const file = (input.files && input.files[0]) || null; if (!file) return;
-        const { hex:actual, bytesLen } = await sha256HexOfBlob(file);
-        if (actual !== hex){ alert('Selected file does not match the requested CID.'); return; }
-        const { thumb, tw, th, w, h } = await makeThumb(file);
-        const rec = { id:hex, blob:file, mime:(file.type||'application/octet-stream'), bytes:bytesLen, w, h, addedAt:Date.now(), lastUsed:0, thumb, tw, th };
-        await putImage(rec);
-        await touchLastUsed(hex);
-        rehydrate && rehydrate();
-      };
-    });
     return outer;
   }
   function makeErrorBox(dim, alt, href){
@@ -2605,10 +2588,10 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   const DB_NAME = 'eote-images';
   const STORE = 'images';
   const SOFT_LIMIT_BYTES = 10 * 1024 * 1024; // 10 MB
-  let __dbPromise = null;
   function openDB(){
-    if (__dbPromise) return __dbPromise;
-    __dbPromise = new Promise((resolve, reject) => {
+    const g = window;
+    if (g.__eoteDbPromise) return g.__eoteDbPromise;
+    g.__eoteDbPromise = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -2621,7 +2604,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
-    return __dbPromise;
+    return g.__eoteDbPromise;
   }
   function tx(mode='readonly'){
     return openDB().then(db => db.transaction(STORE, mode).objectStore(STORE));
