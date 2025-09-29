@@ -871,7 +871,26 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // md2html: very small markdown-to-HTML (currently only *bold*)
   function md2html(str){
     if(!str) return "";
-    return str
+    // Markdown image → placeholder span (allow https:, data:, cid:sha256-<hex>)
+    const imgRe = /!\[([^\]]*?)\]\(\s*([^)\\\s]+(?:\([^)]*\)[^)\\\s]*)?)\s*(?:"([^"]*?)")?\s*\)/g;
+    function allowedSrc(src){
+      try{
+        if (!src) return null;
+        if (/^data:/i.test(src)) return src;
+        if (/^https:\/\//i.test(src)) return src;
+        const m = src.match(/^cid:sha256-([0-9a-f]{64})$/i);
+        if (m) return `cid:sha256-${m[1].toLowerCase()}`;
+        return null;
+      }catch(_){ return null; }
+    }
+    const withImgs = String(str).replace(imgRe, (_, altRaw, srcRaw, metaRaw) => {
+      const alt = (altRaw||'').replace(/"/g,'&quot;');
+      const srcOk = allowedSrc((srcRaw||'').trim());
+      const meta = (metaRaw||'').replace(/"/g,'&quot;');
+      // If disallowed/empty, leave data-src empty so hydration shows an error box
+      return `<span class="img-ph" data-src="${srcOk||''}" data-alt="${alt}" data-meta="${meta}"></span>`;
+    });
+    return withImgs
       .replace(/\*(.+?)\*/g, '<b>$1</b>') // *bold*
       .replace(/_{3,}/g, '<span class="writein fill"></span>') // inline _____ → fill
       .replace(/\bD12\b/g, '<span class="dice-inline d12"></span>')
@@ -959,6 +978,154 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     });
     container.querySelectorAll('.dice-inline.d8').forEach(n=>{
       const svg = makeD8(); n.replaceWith(svg);
+    });
+    // Immediately hydrate images in the same container
+    try{ hydrateImages(container); }catch(_){}
+  }
+
+  // --- Image Hydration -------------------------------------------------------
+  if (!window.__cidUrlMap) window.__cidUrlMap = new Map(); // hex -> { url, count }
+
+  function parseImgMeta(metaStr){
+    const out = { widthMM:null, heightMM:null, fit:'contain' };
+    const s = String(metaStr||'');
+    const both = s.match(/(\d+(?:\.\d+)?)\s*mm\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i);
+    if (both){ out.widthMM=parseFloat(both[1]); out.heightMM=parseFloat(both[2]); }
+    const w = s.match(/\bwidth\s*=\s*(\d+(?:\.\d+)?)\s*mm\b/i);
+    const h = s.match(/\bheight\s*=\s*(\d+(?:\.\d+)?)\s*mm\b/i);
+    if (w) out.widthMM = parseFloat(w[1]);
+    if (h) out.heightMM = parseFloat(h[1]);
+    const f = s.match(/\bfit\s*=\s*(contain|cover|fill)\b/i);
+    if (f) out.fit = f[1].toLowerCase();
+    return out;
+  }
+  function setImgBoxStyles(img, dim, fit){
+    const parts = ['display:inline-block','object-position:center',`object-fit:${fit||'contain'}`];
+    if (dim.widthMM)  parts.push(`width:${dim.widthMM}mm`);
+    if (dim.heightMM) parts.push(`height:${dim.heightMM}mm`);
+    if (!dim.widthMM && !dim.heightMM) parts.push('max-width:120mm');
+    img.setAttribute('style', parts.join(';'));
+  }
+  function ensureCrossOrigin(img, src){
+    if (/^https:\/\//i.test(src)) img.setAttribute('crossorigin','anonymous');
+  }
+  async function resolveCid(hex){
+    try{
+      const rec = await getImage(hex);
+      if (!rec) return null;
+      let entry = window.__cidUrlMap.get(hex);
+      if (!entry){
+        entry = { url: URL.createObjectURL(rec.blob), count:0 };
+        window.__cidUrlMap.set(hex, entry);
+      }
+      entry.count++;
+      await touchLastUsed(hex);
+      return entry.url;
+    }catch(e){
+      console.warn('[images] cid resolve failed:', e);
+      return null;
+    }
+  }
+  function makeMissingCidBox(dim, hex, rehydrate){
+    const outer = document.createElement('span');
+    outer.innerHTML = `
+      <span style="display:inline-flex;align-items:center;justify-content:center;${dim.widthMM?`width:${dim.widthMM}mm;`:''}${dim.heightMM?`height:${dim.heightMM}mm;`:''}max-width:120mm;box-sizing:border-box;border:0.3mm solid #bbb;color:#777;font-size:90%;padding:2mm;gap:4mm;">
+        <span style="opacity:.85">Not stored locally<br><small>cid:sha256-${hex}</small></span>
+        <button type="button" style="all:unset;cursor:pointer;border:0.3mm solid #bbb;border-radius:4px;padding:2px 6px;font-size:90%;">Attach image</button>
+      </span>
+    `;
+    outer.querySelector('button')?.addEventListener('click', () => {
+      const input = document.createElement('input');
+      input.type='file'; input.accept='image/*'; input.multiple=false; input.click();
+      input.onchange = async () => {
+        const file = (input.files && input.files[0]) || null; if (!file) return;
+        const { hex:actual, bytesLen } = await sha256HexOfBlob(file);
+        if (actual !== hex){ alert('Selected file does not match the requested CID.'); return; }
+        const { thumb, tw, th, w, h } = await makeThumb(file);
+        const rec = { id:hex, blob:file, mime:(file.type||'application/octet-stream'), bytes:bytesLen, w, h, addedAt:Date.now(), lastUsed:0, thumb, tw, th };
+        await putImage(rec);
+        await touchLastUsed(hex);
+        rehydrate && rehydrate();
+      };
+    });
+    return outer;
+  }
+  function makeErrorBox(dim, alt, href){
+    const outer = document.createElement('span');
+    const link = href ? `<div style="margin-top:2mm;"><a href="${href}" target="_blank" rel="noreferrer noopener" style="color:inherit;text-decoration:underline;opacity:.8;">${href}</a></div>` : '';
+    outer.innerHTML = `
+      <span style="display:inline-flex;align-items:center;justify-content:center;${dim.widthMM?`width:${dim.widthMM}mm;`:''}${dim.heightMM?`height:${dim.heightMM}mm;`:''}max-width:120mm;box-sizing:border-box;border:0.3mm solid #bb6666;color:#bb6666;font-size:90%;padding:2mm;text-align:center;">
+        <span>Image failed to load<br><small>${(alt||'').replace(/</g,'&lt;')}</small></span>
+      </span>${link}
+    `;
+    return outer;
+  }
+  function pixelsPerMM(){
+    const probe = document.createElement('div');
+    probe.style.position='absolute'; probe.style.left='-10000mm'; probe.style.top='-10000mm';
+    probe.style.width='100mm'; probe.style.height='100mm';
+    document.body.appendChild(probe);
+    const px = probe.getBoundingClientRect().width/100;
+    probe.remove(); return px;
+  }
+  function hydrateImages(container, { eager=false } = {}){
+    const phs = Array.from(container.querySelectorAll('.img-ph'));
+    if (!phs.length) return;
+    phs.forEach(ph => {
+      if (ph.__hydrating) return; ph.__hydrating = true;
+      const src = (ph.getAttribute('data-src')||'').trim();
+      const alt = ph.getAttribute('data-alt')||'';
+      const meta= ph.getAttribute('data-meta')||'';
+      const dim = parseImgMeta(meta);
+      const fit = dim.fit || 'contain';
+      const rehydrateSelf = () => {
+        const n = document.createElement('span');
+        n.className='img-ph'; n.setAttribute('data-src',src); n.setAttribute('data-alt',alt); n.setAttribute('data-meta',meta);
+        ph.replaceWith(n);
+        hydrateImages(container, { eager:true });
+      };
+      if (!src){
+        ph.replaceWith(makeErrorBox(dim, alt, null));
+        return;
+      }
+      const isData = /^data:/i.test(src);
+      const isHttps= /^https:\/\//i.test(src);
+      const mCid   = src.match(/^cid:sha256-([0-9a-f]{64})$/i);
+      if (isData || isHttps){
+        const img = new Image();
+        img.alt = alt; img.decoding='async'; img.loading = eager ? 'eager' : 'lazy'; img.referrerPolicy='no-referrer';
+        if (isHttps) ensureCrossOrigin(img, src);
+        setImgBoxStyles(img, dim, fit);
+        img.addEventListener('error', () => { img.replaceWith(makeErrorBox(dim, alt, src)); });
+        img.addEventListener('load', () => {
+          if ((dim.widthMM && !dim.heightMM) || (!dim.widthMM && dim.heightMM)){
+            try{
+              const ppm = pixelsPerMM();
+              const w = img.naturalWidth||1, h=img.naturalHeight||1;
+              if (dim.widthMM && !dim.heightMM){ img.style.height = (dim.widthMM * (h/w)) + 'mm'; }
+              else if (dim.heightMM && !dim.widthMM){ img.style.width = (dim.heightMM * (w/h)) + 'mm'; }
+            }catch(_){}
+          }
+        });
+        img.src = src;
+        ph.replaceWith(img);
+        return;
+      }
+      if (mCid){
+        const hex = mCid[1].toLowerCase();
+        (async () => {
+          const url = await resolveCid(hex);
+          if (!url){ ph.replaceWith(makeMissingCidBox(dim, hex, rehydrateSelf)); return; }
+          const img = new Image();
+          img.alt=alt; img.decoding='async'; img.loading = eager ? 'eager' : 'lazy'; img.referrerPolicy='no-referrer';
+          setImgBoxStyles(img, dim, fit);
+          img.addEventListener('error', () => { img.replaceWith(makeErrorBox(dim, alt, null)); });
+          img.src = url;
+          ph.replaceWith(img);
+        })();
+        return;
+      }
+      ph.replaceWith(makeErrorBox(dim, alt, null));
     });
   }
 
@@ -1673,12 +1840,25 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     root.remove();
     // After the full content is in #app, paginate visually (screen only)
     simulatePagination();
+    // Revoke old blob URLs (from pre-render snapshot)
+    if (window.__oldCidUrlMapForCleanup){
+      try{
+        for (const [,entry] of window.__oldCidUrlMapForCleanup.entries()){
+          try{ URL.revokeObjectURL(entry.url); }catch(_){}
+        }
+      } finally {
+        window.__oldCidUrlMapForCleanup = null;
+      }
+    }
   }
 
   // ===== Initial boot: capture source → render once =====
   const initialRoot = document.querySelector('CharacterSheet');
   const initialInner = initialRoot ? initialRoot.innerHTML : '';
   if (initialRoot) ensureTalentDeltas(initialRoot);
+  // Prepare blob URL lifecycle (first render)
+  window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
+  window.__cidUrlMap = new Map();
   renderFromRoot(initialRoot);
 
   // --- Screen-only pagination (packs cards into fixed-height "paper" pages) --
@@ -2130,6 +2310,9 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       // Append temporarily so all existing code that queries document still works
       // (it will be removed by renderFromRoot)
       document.body.appendChild(root);
+      // Prep URL cleanup: snapshot current and reset for this render
+      window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
+      window.__cidUrlMap = new Map();
       renderFromRoot(root);
       // Only on successful render do we persist to hash
       updateHashFromEditor(ta.value);
@@ -2668,6 +2851,14 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
         if (badge){ badge.style.display = 'none'; }
       }
     });
+  });
+
+  // Print hooks: eagerly hydrate all placeholders before print
+  window.addEventListener('beforeprint', () => {
+    try{ hydrateImages(document.getElementById('app')||document.body, { eager:true }); }catch(_){}
+  });
+  window.addEventListener('afterprint', () => {
+    // Keep object URLs alive; cleanup happens on re-render
   });
 
 })();
