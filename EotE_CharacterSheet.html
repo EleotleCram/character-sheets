@@ -555,12 +555,13 @@
     padding: 10px 12px;
     font: 12pt/1.35 "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     color: var(--ink); background: #fff;
+    box-sizing: border-box;        /* include padding in the 100% height */
     overflow: auto;                 /* scroll inside panel */
     overscroll-behavior: contain;   /* prevent scroll chaining to page */
     scrollbar-gutter: stable;       /* reserve gutter to avoid layout shift */
     tab-size: 2;
-    white-space: pre;
-    text-wrap: wrap;
+    white-space: pre-wrap;          /* preserve newlines, allow soft wrap */
+    overflow-wrap: anywhere;        /* avoid horizontal scrollbars */
   }
 
   /* Help pane (shares the editor panel; toggled vs textarea) */
@@ -772,7 +773,7 @@
   <div class="editor-tab" id="editorTab"><span>Edit</span></div>
   <div class="editor-tab" id="newTab"><span>New</span></div>
   <div class="editor-tab" id="imagesTab"><span>Images</span></div>
-  <textarea id="editorText" spellcheck="false"></textarea>
+  <textarea id="editorText" spellcheck="false" wrap="soft"></textarea>
   <div class="editor-tab" id="helpTab"><span>Help</span></div>
   <div class="editor-tab" id="printTab"><span>Print</span></div>
   <div id="helpContent" class="help-pane" aria-label="Help">
