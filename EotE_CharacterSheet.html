@@ -626,28 +626,24 @@
   }
   .add-tile{
     display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; cursor:pointer;
-    background:#f3f3f3;
+    background:#ececec;
     border-color:#c7c7c7;
   }
   .add-tile:hover{
-    background:#ececec;
+    background:#e6e6e6;
   }
-  .add-tile .plus-icon{
-    position:relative;
-    width:48px; height:48px;
-    border-radius:50%;
-    border: calc(0.30mm * var(--ui-scale)) solid #c7c7c7;
-    background: transparent;
+  .add-tile .plus-glyph{
+    display:block;
+    line-height:1;
+    font-size:48px;
     margin-bottom:8px;
-    box-sizing: border-box;
+    color:#ffffff; /* white plus */
+    /* 1px faux-outline matching the tile border color */
+    text-shadow:
+      0 -1px 0 #c7c7c7,  1px 0 0 #c7c7c7,  0 1px 0 #c7c7c7, -1px 0 0 #c7c7c7,
+      1px 1px 0 #c7c7c7, -1px 1px 0 #c7c7c7, 1px -1px 0 #c7c7c7, -1px -1px 0 #c7c7c7;
+    user-select:none;
   }
-  .add-tile .plus-icon::before,
-  .add-tile .plus-icon::after{
-    content:""; position:absolute; background:#ffffff;
-    left:50%; top:50%; transform:translate(-50%,-50%);
-  }
-  .add-tile .plus-icon::before{ width:24px; height:4px; }
-  .add-tile .plus-icon::after{ width:4px; height:24px; }
   .add-tile .label{
     font-size:11pt; color:#333333; padding:0 6px 6px; user-select:none;
   }
@@ -2861,7 +2857,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   function addTileHTML(){
     return `
       <div class="add-tile" id="addImageTile" title="Add image">
-        <div class="plus-icon" aria-hidden="true"></div>
+        <span class="plus-glyph" aria-hidden="true">+</span>
         <div class="label">Add Image</div>
       </div>
     `;
@@ -2884,7 +2880,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
         </div>
         <div class="aid-note">
           Tip: Local images are <b>not</b> included in the shareable link (#hash).
-          Images added via link are remembered as <code>cid</code>→URL, so others can fetch them and store locally.
+          Images added via link will also appear when you share your sheet.
         </div>
       </div>
       <div class="aid-actions">
