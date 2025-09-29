@@ -935,7 +935,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       <li><b>Fit (optional)</b>: <code>contain</code> (default), <code>cover</code>, or <code>fill</code>.</li>
     </ul>
 
-    <h3>Using Google Drive to host images</h3>
+    <h3 id="help-drive">Using Google Drive to host images</h3>
     <p>You can use Google Drive to conviently host your images relatively  privately (only people you share the link with will see the images) and at no cost. To use Google Drive to host your images follow these steps:</p>
     <ol>
       <li>Upload your image to Google Drive.</li>
@@ -2950,8 +2950,12 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
           <button type="button" class="aid-btn primary" data-action="link">Add from link</button>
         </div>
         <div class="aid-note">
-          Tip: Local images are <b>not</b> included in the shareable link (#hash).
+          Note: Local images are <b>not</b> included in the shareable link (#hash).
           Images added via link will also appear when you share your sheet.
+        </div>
+        <div class="aid-note">
+          Tip: Use Google Drive to share your images.
+          <a href="#" class="aid-link" data-action="help-drive">Learn more</a>.
         </div>
       </div>
       <div class="aid-actions">
@@ -3069,6 +3073,16 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
             dlg.close && dlg.close();
             dlg.removeEventListener('click', onClick);
             dlg.parentElement && dlg.parentElement.removeChild(dlg); // dispose to reset state
+            return;
+          }
+          if (action === 'help-drive'){
+            ev.preventDefault();
+            dlg.close && dlg.close();
+            dlg.removeEventListener('click', onClick);
+            dlg.parentElement && dlg.parentElement.removeChild(dlg); // dispose to reset state
+            showHelp();
+            const target = document.getElementById('help-drive');
+            if (target){ target.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
             return;
           }
           if (action === 'disk'){
