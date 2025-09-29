@@ -2508,6 +2508,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
           try{
             const text = await inflateFromBase64Url(payload);
             textarea.value = text;
+            setEditorCaretToStart();
             doRenderFromEditor();
           }catch(e){
             console.warn('[hash] Failed to inflate compressed hash; leaving defaults intact.', e);
@@ -2812,6 +2813,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
           try{
             const text = await inflateFromBase64Url(rawFull.slice(2));
             ta.value = text;
+            setEditorCaretToStart();
             __allowCaretSync = true; // user-triggered navigation: allow scroll sync
             doRenderFromEditor();
           }catch(e){
