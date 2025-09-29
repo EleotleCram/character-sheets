@@ -526,8 +526,8 @@
   .editor-panel{
     position: fixed;
     top: 0;
-    /* only the inner panes (editor/help/images) scroll; the panel chrome doesn't */
-    overflow: hidden;
+    /* allow tabs to "peek" outside the panel; inner panes handle their own scroll */
+    overflow: visible;
     right: 0;
     width: 44vw;
     height: 100vh;
