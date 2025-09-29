@@ -2591,12 +2591,15 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   function openDB(){
     const g = window;
     if (g.__eoteDbPromise) return g.__eoteDbPromise;
+    // Avoid TDZ by not touching top-level consts here; use fallbacks.
+    const DB = g.__EOTE_DB_NAME || 'eote-images';
+    const STORE_NAME = g.__EOTE_STORE_NAME || 'images';
     g.__eoteDbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE)){
-          const os = db.createObjectStore(STORE, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(STORE_NAME)){
+          const os = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
           os.createIndex('lastUsed', 'lastUsed', { unique:false });
           os.createIndex('addedAt', 'addedAt', { unique:false });
         }
@@ -2607,7 +2610,9 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     return g.__eoteDbPromise;
   }
   function tx(mode='readonly'){
-    return openDB().then(db => db.transaction(STORE, mode).objectStore(STORE));
+    // Avoid TDZ by not touching top-level consts here; use fallbacks.
+    const STORE_NAME = (window.__EOTE_STORE_NAME || 'images');
+    return openDB().then(db => db.transaction(STORE_NAME, mode).objectStore(STORE_NAME));
   }
   async function getAllImages(){
     const store = await tx('readonly');
