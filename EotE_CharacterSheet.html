@@ -2140,9 +2140,17 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
         // If it overflows, move to a new page and place there
         const overflow = inner.scrollHeight - inner.clientHeight;
         if (overflow > TOL){
+          // Move node to a new page and remove the now-empty page if applicable
           inner.removeChild(node);
+          const prevInner = inner;
           inner = newPage();
           inner.appendChild(node);
+          if (prevInner.childElementCount === 0){
+            const emptyPage = prevInner.parentElement;
+            if (emptyPage && emptyPage.parentElement === pages){
+              pages.removeChild(emptyPage);
+            }
+          }
         }
       }
 
