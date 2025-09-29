@@ -541,9 +541,20 @@
     display: grid;
     grid-template-rows: auto 1fr;
   }
-  /* When the side panel is open, hide the main page scrollbar */
-  body.panel-open{ overflow: hidden; }
-
+  /* When the side panel is open, keep page scroll but hide its scrollbar */
+  body.panel-open{
+    overflow: auto;                 /* allow wheel/trackpad scroll on the page */
+  }
+  body.panel-open::-webkit-scrollbar{
+    display: none;                  /* WebKit: hide scrollbar */
+  }
+  /* Firefox-only: hide scrollbar while preserving scrollability */
+  @-moz-document url-prefix() {
+    html.panel-open{
+      /* Chrome sometimes misbehaves if this is applied globally; keep it Firefox-only */
+      scrollbar-width: none;
+    }
+  }
   .editor-panel.open{ transform: translateX(0); }
 
   .editor-header{ display:none; }
