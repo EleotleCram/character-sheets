@@ -921,6 +921,40 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       <li>Your editor text is stored in the <b>URL</b>. Bookmark it or share it to send your exact sheet to others.</li>
       <li>Click <b>New</b> to start a fresh sheet (your current URL is kept in history so the Back button returns to it).</li>
     </ul>
+
+    <h3>Adding images</h3>
+    <p>Open the <b>Images</b> tab &rarr; click <b>Add Image</b>. You can add images:</p>
+    <ul>
+      <li><b>From disk</b> &mdash; Stores the image <i>locally</i> in your browser. Anyone you share your <i>Character sheet</i>'s link with, will <b>not</b> see your images (they will see a placeholder).</li>
+      <li><b>From link (portable)</b> &mdash; Paste an <b>HTTPS</b> image link. The sheet remembers both a content address (<code>cid:sha256-…</code>) and the original link so others will see your <i>Character sheet</i> with the images you intended when they open your Character sheet's URL.</li>
+    </ul>
+    <p>To place an image on the page: in <b>Images</b>, click <b>⧉</b> (Copy Markdown) on a tile, then paste it into any section (e.g. <i>Appearance</i> or <i>Backstory</i>).</p>
+    <div><code>![Alt text](cid:sha256-<i>64hex</i> "60mm x 60mm fit=cover")</code></div>
+    <ul>
+      <li><b>Size (optional)</b>: <code>100mm x 40mm</code> or <code>width=80mm</code>, <code>height=50mm</code>.</li>
+      <li><b>Fit (optional)</b>: <code>contain</code> (default), <code>cover</code>, or <code>fill</code>.</li>
+    </ul>
+
+    <h3>Using Google Drive to host images</h3>
+    <p>You can use Google Drive to conviently host your images relatively  privately (only people you share the link with will see the images) and at no cost. To use Google Drive to host your images follow these steps:</p>
+    <ol>
+      <li>Upload your image to Google Drive.</li>
+      <li>Right-click the file &rarr; <b>Share</b> &rarr; <b>Share</b>; Set access to <b>Anyone with the link</b>.</li>
+      <li>Click <b>Copy link</b>. It can look like either:
+        <div><code>https://drive.google.com/file/d/<i>FILE_ID</i>/view?usp=sharing</code></div>
+        <div><code>https://drive.google.com/open?id=<i>FILE_ID</i></code></div>
+      </li>
+      <li>In this app, go to <b>Images</b> &rarr; <b>Add Image</b> &rarr; paste the link you've copied in the previous step and click <b>Add from link</b>.</li>
+      <li>Click <b>⧉</b> on the new tile to copy the markdown, then paste it into your sheet where you want the image.</li>
+    </ol>
+    <p class="muted">Drive links are automatically converted to a high-resolution thumbnail URL for reliable loading.</p>
+
+    <h3>Troubleshooting images</h3>
+    <ul>
+      <li><b>Image failed to load</b>: Make sure the link is public (e.g., Drive set to “Anyone with the link”) and the URL is still valid.</li>
+      <li><b>Others can’t see my image</b>: Images added <i>From disk</i> are local-only. Use <i>From link</i> with a publicly accessible URL.</li>
+      <li><b>Printed page missing images</b>: The app hydrates images before printing; ensure the images are visible on screen first.</li>
+    </ul>
   </div>
 </div>
 
