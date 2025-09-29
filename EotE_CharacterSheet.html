@@ -938,8 +938,6 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     function allowedSrc(src){
       try{
         if (!src) return null;
-        if (/^data:/i.test(src)) return src;
-        if (/^https:\/\//i.test(src)) return src;
         const m = src.match(/^cid:sha256-([0-9a-f]{64})$/i);
         if (m) return `cid:sha256-${m[1].toLowerCase()}`;
         return null;
@@ -1215,34 +1213,11 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
         ph.replaceWith(makeErrorBox(dim, alt, null));
         return;
       }
-      const isData = /^data:/i.test(src);
-      const isHttps= /^https:\/\//i.test(src);
       const mCid   = src.match(/^cid:sha256-([0-9a-f]{64})$/i);
-      if (isData || isHttps){
-        const img = new Image();
-        img.alt = alt; img.decoding='async'; img.loading = eager ? 'eager' : 'lazy'; img.referrerPolicy='no-referrer';
-        const origHref = src;
-        if (isHttps) ensureCrossOrigin(img, origHref);
-        setImgBoxStyles(img, dim, fit);
-        img.addEventListener('error', () => { img.replaceWith(makeErrorBox(dim, alt, origHref)); });
-        img.addEventListener('load', () => {
-          if ((dim.widthMM && !dim.heightMM) || (!dim.widthMM && dim.heightMM)){
-            try{
-              const ppm = pixelsPerMM();
-              const w = img.naturalWidth||1, h=img.naturalHeight||1;
-              if (dim.widthMM && !dim.heightMM){ img.style.height = (dim.widthMM * (h/w)) + 'mm'; }
-              else if (dim.heightMM && !dim.widthMM){ img.style.width = (dim.heightMM * (w/h)) + 'mm'; }
-            }catch(_){}
-          }
-        });
-        img.src = isHttps ? viaCorsProxy(src) : src;
-        ph.replaceWith(img);
-        return;
-      }
       if (mCid){
         const hex = mCid[1].toLowerCase();
         (async () => {
-          const url = await resolveCidWithFallback(hex) || await resolveCid(hex);
+          const url = await resolveCid(hex);
           if (!url){ ph.replaceWith(makeMissingCidBox(dim, hex, rehydrateSelf)); return; }
           const img = new Image();
           img.alt=alt; img.decoding='async'; img.loading = eager ? 'eager' : 'lazy'; img.referrerPolicy='no-referrer';
