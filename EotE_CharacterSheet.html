@@ -2464,6 +2464,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   }
   function showHelp(){
     if (ta) ta.style.display = 'none';
+    if (window.__imagesPane) window.__imagesPane.style.display = 'none';
     if (helpPane) helpPane.style.display = 'block';
     openPanel();
     markActive('help');
