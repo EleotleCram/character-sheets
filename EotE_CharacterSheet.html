@@ -624,9 +624,33 @@
     box-sizing:border-box;
     position:relative;
   }
-  .add-tile{ display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; cursor:pointer; }
-  .add-tile .plus{ font-size:48px; line-height:1; margin-bottom:6px; }
-  .add-tile .label{ font-size:11pt; color:var(--muted); padding:0 6px 6px; }
+  .add-tile{
+    display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; cursor:pointer;
+    background:#f3f3f3;
+    border-color:#c7c7c7;
+  }
+  .add-tile:hover{
+    background:#ececec;
+  }
+  .add-tile .plus-icon{
+    position:relative;
+    width:48px; height:48px;
+    border-radius:50%;
+    border: calc(0.30mm * var(--ui-scale)) solid #c7c7c7;
+    background: transparent;
+    margin-bottom:8px;
+    box-sizing: border-box;
+  }
+  .add-tile .plus-icon::before,
+  .add-tile .plus-icon::after{
+    content:""; position:absolute; background:#ffffff;
+    left:50%; top:50%; transform:translate(-50%,-50%);
+  }
+  .add-tile .plus-icon::before{ width:24px; height:4px; }
+  .add-tile .plus-icon::after{ width:4px; height:24px; }
+  .add-tile .label{
+    font-size:11pt; color:#333333; padding:0 6px 6px; user-select:none;
+  }
   .image-tile img{ display:block; max-width:100%; max-height:120px; margin:8px auto 22px; object-fit:contain; }
   .tile-badge{
     position:absolute; top:4px; left:6px; font-size:9pt;
@@ -640,6 +664,21 @@
   /* Toast */
   #toast{ position:fixed; z-index:10004; left:50%; transform:translateX(-50%); bottom:16px; background:#111; color:#fff; padding:8px 12px; border-radius:6px; font:12pt/1.2 "DejaVu Sans V1",system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif; opacity:0; pointer-events:none; transition:opacity 160ms ease-out; }
   #toast.show{ opacity:0.95; }
+  /* Simple modal for Add Image */
+  dialog#addImageDialog{
+    border: none; border-radius: 8px; padding: 0; box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    max-width: 520px; width: calc(100vw - 40px);
+    font: 12pt/1.4 "DejaVu Sans V1", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Arial, sans-serif;
+  }
+  dialog#addImageDialog::backdrop{ background: rgba(0,0,0,.35); }
+  .aid-head{ padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight:700; }
+  .aid-body{ padding: 14px 16px; display:flex; flex-direction:column; gap: 10px; }
+  .aid-row{ display:flex; gap:10px; align-items:center; }
+  .aid-actions{ display:flex; justify-content:flex-end; gap:8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .aid-btn{ cursor:pointer; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background:#f7f7f7; }
+  .aid-btn.primary{ background:#111; color:#fff; border-color:#111; }
+  .aid-note{ font-size: 10pt; color: var(--muted); }
+  .aid-input{ flex:1; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size: 11pt; }
 </style>
 </head>
 <body>
@@ -1053,6 +1092,68 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       return null;
     }
   }
+  function findOrigLinkForCid(hex){
+    try{
+      const src = String((document.getElementById('editorText')||{}).value || '');
+      const re = new RegExp(`^\\s*cid:sha256-${hex}\\s*:(https:\\/\\/[^\\s]+)\\s*$`, 'gmi');
+      let m; let url = null;
+      while ((m = re.exec(src))){ url = m[1]; }
+      return url;
+    } catch(_){ return null; }
+  }
+  async function fetchBlobViaLink(url){
+    const res = await fetch(url, { mode: 'cors', redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const ct = res.headers.get('content-type') || 'application/octet-stream';
+    const b = await res.blob();
+    return { blob: b, mime: ct };
+  }
+  async function ensureCidFromLink(hex){
+    try{
+      const link = findOrigLinkForCid(hex);
+      if (!link) return null;
+      const { blob, mime } = await fetchBlobViaLink(link);
+      const { hex: got, bytesLen } = await sha256HexOfBlob(blob);
+      if (got.toLowerCase() !== hex.toLowerCase()){
+        console.warn('[images] Link fetched but SHA-256 did not match cid:', link);
+        return null;
+      }
+      const existing = await getImage(got);
+      if (existing) return existing;
+      const { thumb, tw, th, w, h } = await makeThumb(blob);
+      const rec = { id: got, blob, mime, bytes: bytesLen, w, h, addedAt: Date.now(), lastUsed: 0, thumb, tw, th };
+      await putImage(rec);
+      return rec;
+    } catch(e){
+      console.warn('[images] ensureCidFromLink failed:', e);
+      return null;
+    }
+  }
+  async function resolveCidWithFallback(hex){
+    let url = null;
+    try{
+      const rec = await getImage(hex);
+      if (!rec){
+        // Try to populate from editor-stored link mapping
+        const filled = await ensureCidFromLink(hex);
+        if (!filled) return null;
+      }
+      const rec2 = await getImage(hex);
+      if (!rec2) return null;
+      let entry = window.__cidUrlMap.get(hex);
+      if (!entry){
+        entry = { url: URL.createObjectURL(rec2.blob), count:0 };
+        window.__cidUrlMap.set(hex, entry);
+      }
+      entry.count++;
+      await touchLastUsed(hex);
+      url = entry.url;
+    }catch(e){
+      console.warn('[images] cid resolve fallback failed:', e);
+      return null;
+    }
+    return url;
+  }
   function makeMissingCidBox(dim, hex, rehydrate){
     const outer = document.createElement('span');
     outer.innerHTML = `
@@ -1124,7 +1225,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       if (mCid){
         const hex = mCid[1].toLowerCase();
         (async () => {
-          const url = await resolveCid(hex);
+          const url = await resolveCidWithFallback(hex) || await resolveCid(hex);
           if (!url){ ph.replaceWith(makeMissingCidBox(dim, hex, rehydrateSelf)); return; }
           const img = new Image();
           img.alt=alt; img.decoding='async'; img.loading = eager ? 'eager' : 'lazy'; img.referrerPolicy='no-referrer';
@@ -2760,10 +2861,111 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   function addTileHTML(){
     return `
       <div class="add-tile" id="addImageTile" title="Add image">
-        <div class="plus">➕</div>
-        <div class="label">Add image — stored in this browser</div>
+        <div class="plus-icon" aria-hidden="true"></div>
+        <div class="label">Add Image</div>
       </div>
     `;
+  }
+  function ensureAddDialog(){
+    let dlg = document.getElementById('addImageDialog');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'addImageDialog';
+    dlg.innerHTML = `
+      <div class="aid-head">Add Image</div>
+      <div class="aid-body">
+        <div class="aid-row">
+          <button type="button" class="aid-btn" data-action="disk">From disk…</button>
+          <span class="aid-note">Local-only: stays in this browser.</span>
+        </div>
+        <div class="aid-row">
+          <input type="url" class="aid-input" placeholder="https://example.com/image.png" aria-label="Image URL" />
+          <button type="button" class="aid-btn primary" data-action="link">Add from link</button>
+        </div>
+        <div class="aid-note">
+          Tip: Local images are <b>not</b> included in the shareable link (#hash).
+          Images added via link are remembered as <code>cid</code>→URL, so others can fetch them and store locally.
+        </div>
+      </div>
+      <div class="aid-actions">
+        <button type="button" class="aid-btn" data-action="close">Close</button>
+      </div>
+    `;
+    document.body.appendChild(dlg);
+    return dlg;
+  }
+  function appendCidMapLine(hex, url){
+    try{
+      const markerHeader = '# _CidMap';
+      const line = `cid:sha256-${hex}:${url}`;
+      const v = ta.value || '';
+      if (!v.includes(markerHeader)){
+        ta.value = v.replace(/\s*$/,'\n') + `${markerHeader}\n${line}\n`;
+      } else {
+        // Avoid duplicates
+        const re = new RegExp(`^\\s*cid:sha256-${hex}\\s*:\\s*.+$`, 'mi');
+        if (!re.test(v)){
+          ta.value = v.replace(markerHeader, `${markerHeader}\n${line}`);
+        }
+      }
+      updateHashFromEditor(ta.value);
+    }catch(e){
+      console.warn('[images] appendCidMapLine failed:', e);
+    }
+  }
+  async function handleAddFromDisk(){
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = false;
+    input.click();
+    input.onchange = async () => {
+      const file = (input.files && input.files[0]) || null;
+      if (!file) return;
+      if (file.size > SOFT_LIMIT_BYTES){
+        alert(`That file is too large (${bytesToHuman(file.size)}). The soft limit is ${bytesToHuman(SOFT_LIMIT_BYTES)}.`);
+        return;
+      }
+      try{
+        const { hex, bytesLen } = await sha256HexOfBlob(file);
+        const id = hex;
+        const existing = await getImage(id);
+        if (existing){ toast('Image already added'); return; }
+        const { thumb, tw, th, w, h } = await makeThumb(file);
+        const rec = { id, blob:file, mime:(file.type||'application/octet-stream'), bytes:bytesLen, w, h, addedAt:Date.now(), lastUsed:0, thumb, tw, th };
+        await putImage(rec);
+        toast('Image added');
+        refreshImagesUI();
+      } catch(e){
+        console.warn('[images] add-from-disk failed:', e);
+        alert('Failed to add image from disk.');
+      }
+    };
+  }
+  async function handleAddFromLink(url){
+    try{
+      if (!/^https:\/\//i.test(url)){ alert('Please provide a valid HTTPS image URL.'); return; }
+      const { blob, mime } = await fetchBlobViaLink(url);
+      if (blob.size > SOFT_LIMIT_BYTES){ alert(`That file is too large (${bytesToHuman(blob.size)}).`); return; }
+      const { hex, bytesLen } = await sha256HexOfBlob(blob);
+      const id = hex;
+      const existing = await getImage(id);
+      if (existing){
+        appendCidMapLine(id, url);
+        toast('Image already cached; link remembered');
+        refreshImagesUI();
+        return;
+      }
+      const { thumb, tw, th, w, h } = await makeThumb(blob);
+      const rec = { id, blob, mime, bytes: bytesLen, w, h, addedAt: Date.now(), lastUsed: 0, thumb, tw, th };
+      await putImage(rec);
+      appendCidMapLine(id, url);
+      toast('Image added from link');
+      refreshImagesUI();
+    } catch(e){
+      console.warn('[images] add-from-link failed:', e);
+      alert('Failed to fetch image from link. The site may block cross-origin downloads.');
+    }
   }
   async function refreshImagesUI(){
     try{
@@ -2789,35 +2991,32 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     const add = document.getElementById('addImageTile');
     if (add){
       add.onclick = async () => {
-        try{
-          const input = document.createElement('input');
-          input.type = 'file';
-          input.accept = 'image/*';
-          input.multiple = false;
-          input.click();
-          input.onchange = async () => {
-            const file = (input.files && input.files[0]) || null;
-            if (!file) return;
-            if (file.size > SOFT_LIMIT_BYTES){
-              alert(`That file is too large (${bytesToHuman(file.size)}). The soft limit is ${bytesToHuman(SOFT_LIMIT_BYTES)}.`);
-              return;
-            }
-            const { hex, bytesLen } = await sha256HexOfBlob(file);
-            const id = hex;
-            const existing = await getImage(id);
-            if (existing){
-              toast('Image already added');
-              return;
-            }
-            const { thumb, tw, th, w, h } = await makeThumb(file);
-            const rec = { id, blob:file, mime:(file.type||'application/octet-stream'), bytes:bytesLen, w, h, addedAt:Date.now(), lastUsed:0, thumb, tw, th };
-            await putImage(rec);
-            toast('Image added');
-            refreshImagesUI();
-          };
-        } catch(e){
-          console.warn('[images] add failed:', e);
-        }
+        const dlg = ensureAddDialog();
+        try{ dlg.showModal(); }catch(_){ dlg.setAttribute('open','open'); }
+        const onClick = async (ev) => {
+          const t = ev.target;
+          if (!(t instanceof HTMLElement)) return;
+          const action = t.getAttribute('data-action');
+          if (!action) return;
+          if (action === 'close'){
+            dlg.close && dlg.close();
+            dlg.removeEventListener('click', onClick);
+            dlg.parentElement && dlg.parentElement.removeChild(dlg); // dispose to reset state
+            return;
+          }
+          if (action === 'disk'){
+            await handleAddFromDisk();
+          } else if (action === 'link'){
+            const input = dlg.querySelector('.aid-input');
+            const url = (input && input.value || '').trim();
+            if (!url){ alert('Please paste an HTTPS image URL.'); return; }
+            await handleAddFromLink(url);
+          }
+        };
+        dlg.addEventListener('click', onClick);
+        dlg.addEventListener('close', () => {
+          try{ dlg.removeEventListener('click', onClick); }catch(_){}
+        });
       };
     }
     strip.addEventListener('click', async (ev) => {
