@@ -615,16 +615,20 @@
   .images-strip::after{ content:""; display:block; clear:both; }
   .image-tile, .add-tile{
     float:left;
-    width: 154px;
-    min-height: 154px;
     margin: 6px;
     border: calc(0.30mm * var(--ui-scale)) solid var(--line);
     border-radius: 8px;
     background:#fff;
     box-sizing:border-box;
     position:relative;
+    /* unified tile height; image tiles get dynamic width via JS */
+    height: var(--tile-h, 154px);
+    min-height: 0;
   }
   .add-tile{
+    /* keep Add tile square footprint (width matches legacy baseline);
+       image tiles vary width, but share the same height */
+    width: 154px;
     display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; cursor:pointer;
     background:#ececec;
     border-color:#c7c7c7;
@@ -647,7 +651,14 @@
   .add-tile .label{
     font-size:11pt; color:#333333; padding:0 6px 6px; user-select:none;
   }
-  .image-tile img{ display:block; max-width:100%; max-height:120px; margin:8px auto 22px; object-fit:contain; }
+  .image-tile img{
+    display:block;
+    /* Fill vertical space consistently across all tiles; width derives from aspect ratio */
+    height: 152px;
+    width: auto;
+    max-width: none;
+    object-fit:contain;
+  }
   .tile-badge{
     position:absolute; top:4px; left:6px; font-size:9pt;
     background:#fff; border:1px solid var(--line); border-radius:999px; padding:1px 6px; display:none;
@@ -2851,13 +2862,28 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     await putImage(rec);
   }
 
+  // Image tile sizing helpers (fixed height, variable width from aspect ratio)
+  const TILE_H = 154; // px; must match --tile-h default
+  const IMG_TOP_MARGIN = 8;   // px
+  const IMG_BOTTOM_MARGIN = 22; // px
+  const IMG_SIDE_MARGINS = 16;  // 8px left + 8px right
+  function tileWidthPxFor(rec){
+    const th = Math.max(1, rec.th || rec.h || 1);
+    const tw = Math.max(1, rec.tw || rec.w || 1);
+    const imgHeight = Math.max(1, TILE_H - (IMG_TOP_MARGIN + IMG_BOTTOM_MARGIN));
+    const imgWidth = Math.round((tw / th) * imgHeight);
+    const tileWidth = Math.max(1, imgWidth + IMG_SIDE_MARGINS);
+    return tileWidth;
+  }
+
   // UI
   function imageTileHTML(rec){
     const n = usageCountFor(rec.id);
     const inuse = n > 0;
     const src = URL.createObjectURL(rec.thumb || rec.blob);
+    const w = tileWidthPxFor(rec);
     return `
-      <div class="image-tile ${inuse ? 'inuse' : ''}" data-id="${rec.id}">
+      <div class="image-tile ${inuse ? 'inuse' : ''}" data-id="${rec.id}" style="width:${w}px;">
         <div class="tile-badge"${inuse ? '' : ' style="display:none"'}>In use (${n})</div>
         <div class="tile-ctrl ctrl-trash" title="Delete" aria-label="Delete">🗑</div>
         <img alt="${rec.id}" src="${src}">
