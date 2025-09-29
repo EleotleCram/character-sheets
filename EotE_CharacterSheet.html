@@ -572,6 +572,7 @@
     overscroll-behavior: contain;   /* prevent scroll chaining to page */
     scrollbar-gutter: stable;       /* reserve gutter to avoid layout shift */
     tab-size: 2;
+    overflow-anchor: none;          /* keep caret line from snapping to top on edits */
     white-space: pre-wrap;          /* preserve newlines, allow soft wrap */
     overflow-wrap: anywhere;        /* avoid horizontal scrollbars */
   }
@@ -2553,7 +2554,12 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       renderFromRoot(root);
       // Only on successful render do we persist to hash
       updateHashFromEditor(ta.value);
-      syncScrollToCaret();
+      // Sync preview scroll only when user explicitly navigated (not while typing)
+      try{
+        if (window.__wantsSync){
+          syncScrollToCaret();
+        }
+      }finally{ window.__wantsSync = false; }
       return true;
     } catch(e){
       console.warn('[render] Rendering failed; not updating hash:', e);
@@ -2564,6 +2570,7 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // ===== Editor wiring =====
   const tab   = document.getElementById('editorTab');
   const panel = document.getElementById('editorPanel');
+  window.__wantsSync = false; // navigation-intent flag (true only for non-edit navigation)
   const wrap  = document.querySelector('.wrap');
   const newBtn = document.getElementById('newTab');
   const helpBtn = document.getElementById('helpTab');
@@ -2787,19 +2794,25 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // Scroll sync on caret moves (non-input): clicks, arrows, selections.
   ta.addEventListener('click', () => {
     __allowCaretSync = true;
+    window.__wantsSync = true;
     syncScrollToCaret();
   });
-  ta.addEventListener('keyup', () => {
-    __allowCaretSync = true;
-    syncScrollToCaret();
+  ta.addEventListener('keyup', (ev) => {
+    // Only treat navigation keys as scroll-sync intent
+    const nav = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'];
+    if (nav.includes(ev.key)){
+      __allowCaretSync = true;
+      window.__wantsSync = true;
+      syncScrollToCaret();
+    }
   });
   // Mark user intent on input and then render (which triggers sync internally).
   ta.addEventListener('input', () => {
-    __allowCaretSync = true;
+    // typing should NOT trigger preview scroll sync
     scheduleRender();
   });
   document.addEventListener('selectionchange', () => {
-    if (document.activeElement === ta) syncScrollToCaret();
+    if (document.activeElement === ta && __allowCaretSync && window.__wantsSync) syncScrollToCaret();
   });
 
   // React to external hash changes: if decodes, replace editor content and re-render.
