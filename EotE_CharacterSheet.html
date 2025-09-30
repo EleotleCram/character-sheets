@@ -728,6 +728,7 @@
 <CharacterSheet>
   <Header>
     <Title>________ – Character Sheet</Title>
+    <Cover></Cover>
     <Species></Species>
     <Career></Career>
     <Specialization></Specialization>
@@ -952,6 +953,18 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     <ul>
       <li>Your editor text is stored in the <b>URL</b>. Bookmark it or share it to send your exact sheet to others.</li>
       <li>Click <b>New</b> to start a fresh sheet (your current URL is kept in history so the Back button returns to it).</li>
+    </ul>
+
+    <h3>Cover page</h3>
+    <p>You can add a dedicated cover page that prints as its own page before the sheet. To add the cover page, in the editor, navigate to the <i>Header</i> section and set the value for the <b>Cover</b> property to a Markdown image:</p>
+    <div><code>Cover: ![My Character](cid:sha256-<i>64hex</i> "100mm x 100mm fit=contain")</code></div>
+    <p><i>(See the next section on Adding images to learn more about images)</i></p>
+    <p>Recap:</p>
+    <ul>
+      <li>Use the <b>Images</b> tab → <b>⧉</b> Copy Markdown.</li>
+      <li>Size/fit metadata works the same as for normal images (e.g., <code>width=80mm</code>, <code>height=50mm</code>, <code>fit=cover</code>).</li>
+      <li>The cover shows above the title. If you prefix the Title with an underscore (e.g., <code>_EotE – Character Sheet</code>), the default title is used on the cover.</li>
+      <li>To remove the cover page, clear the <b>Cover</b> line (leave it blank).</li>
     </ul>
 
     <h3>Adding images</h3>
