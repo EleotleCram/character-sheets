@@ -37,6 +37,56 @@ function rawText(el) {
 	return el ? el.textContent.replace(/\r/g, "") : "";
 }
 
+// ===== Hidden Meta (kept out of the editor) ================================
+// In-memory CidMap; never shown in the editor. Serialized into the hash string.
+window.__metaCidMap = window.__metaCidMap || []; // [{hex, url}]
+
+function parseCidMapEntries(textBlob) {
+	const out = [];
+	try {
+		const re = /^\s*cid:sha256-([0-9a-f]{64})\s*:(https:\/\/\S+)\s*$/gim;
+		let m;
+		while ((m = re.exec(String(textBlob || "")))) {
+			const hex = (m[1] || "").toLowerCase();
+			const url = m[2] || "";
+			if (hex && url) out.push({ hex, url });
+		}
+	} catch (_) {}
+	// dedupe by hex
+	const seen = new Set();
+	return out.filter((e) => e.hex && !seen.has(e.hex) && seen.add(e.hex));
+}
+function stripNonEditorSections(text) {
+	try {
+		const lines = String(text || "").replace(/\r/g, "").split("\n");
+		const out = [];
+		let skipping = false;
+		for (let i = 0; i < lines.length; i++) {
+			const line = lines[i];
+			const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
+			if (h) {
+				const nameU = (h[2] || "").toUpperCase();
+				if (nameU === "CIDMAP" || nameU === "META") {
+					skipping = true;
+					continue;
+				}
+				skipping = false;
+				out.push(line);
+				continue;
+			}
+			if (skipping) continue;
+			out.push(line);
+		}
+		while (out.length && out[out.length - 1].trim() === "") out.pop();
+		return out.join("\n") + (out.length ? "\n" : "");
+	} catch (_) { return text || ""; }
+}
+function buildHashTextFromEditorAndMeta() {
+	const base = stripNonEditorSections(ta.value || "");
+	const meta = (window.__metaCidMap || []).map(({ hex, url }) => `cid:sha256-${hex}:${url}`);
+	return meta.length ? `${base}\n# _CidMap\n${meta.join("\n")}\n` : base;
+}
+
 const app = document.getElementById("app");
 
 // --- RENDERERS -------------------------------------------------------------
@@ -150,8 +200,8 @@ function doRenderFromEditor() {
 		window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
 		window.__cidUrlMap = new Map();
 		renderFromRoot(root);
-		// Only on successful render do we persist to hash
-		updateHashFromEditor(ta.value);
+		// Only on successful render do we persist to hash (editor + hidden meta)
+		updateHashFromEditor(buildHashTextFromEditorAndMeta());
 		// Sync preview scroll only when user explicitly navigated (not while typing)
 		try {
 			if (window.__wantsSync) {
@@ -441,9 +491,13 @@ window.addEventListener("hashchange", () => {
 			(async () => {
 				try {
 					const text = await inflateFromBase64Url(rawFull.slice(2));
-					ta.value = text;
+					// Populate hidden meta + strip meta from editor
+					window.__metaCidMap = parseCidMapEntries(text);
+					ta.value = stripNonEditorSections(text);
 					setEditorCaretToStart();
 					__allowCaretSync = true; // user-triggered navigation: allow scroll sync
+					// Ensure local CIDs from full text (with cidmap)
+					await preloadCidmapFromText(text);
 					doRenderFromEditor();
 				} catch (e) {
 					console.warn("[hash] hashchange inflate failed; ignoring.", e);
@@ -459,8 +513,15 @@ window.addEventListener("hashchange", () => {
 		console.warn("[hash] hashchange with malformed hash; ignoring.");
 		return;
 	}
-	ta.value = decoded;
+	// Populate hidden meta + strip meta from editor
+	try {
+		window.__metaCidMap = parseCidMapEntries(decoded);
+	} catch (_) {
+		window.__metaCidMap = [];
+	}
+	ta.value = stripNonEditorSections(decoded);
 	__allowCaretSync = true; // user-triggered navigation: allow scroll sync
+	preloadCidmapFromText(decoded).then(() => {}).catch(() => {});
 	doRenderFromEditor();
 });
 
@@ -577,19 +638,19 @@ function ensureAddDialog() {
 }
 function appendCidMapLine(hex, url) {
 	try {
-		const markerHeader = "# _CidMap";
-		const line = `cid:sha256-${hex}:${url}`;
-		const v = ta.value || "";
-		if (!v.includes(markerHeader)) {
-			ta.value = v.replace(/\s*$/, "\n") + `${markerHeader}\n${line}\n`;
+		// Maintain in-memory canonical cidmap instead of touching editor
+		const arr = Array.isArray(window.__metaCidMap) ? window.__metaCidMap : (window.__metaCidMap = []);
+		const h = String(hex || "").toLowerCase();
+		const u = String(url || "");
+		if (!/^[0-9a-f]{64}$/.test(h) || !/^https:\/\//i.test(u)) return;
+		const ix = arr.findIndex((e) => e.hex === h);
+		if (ix === -1) {
+			arr.push({ hex: h, url: u });
 		} else {
-			// Avoid duplicates
-			const re = new RegExp(`^\\s*cid:sha256-${hex}\\s*:\\s*.+$`, "mi");
-			if (!re.test(v)) {
-				ta.value = v.replace(markerHeader, `${markerHeader}\n${line}`);
-			}
+			arr[ix] = { hex: h, url: u };
 		}
-		updateHashFromEditor(ta.value);
+		// Persist new hash; editor text is unchanged
+		updateHashFromEditor(buildHashTextFromEditorAndMeta());
 	} catch (e) {
 		console.warn("[images] appendCidMapLine failed:", e);
 	}
@@ -816,10 +877,16 @@ ta.addEventListener("input", () => {
 	} catch (_) {}
 
 	if (textFromHash != null) {
-		// Use hash text → ensure local CIDs, then render from editor
-		ta.value = textFromHash;
+		// Use hash text → pull meta into memory, strip from editor, ensure local CIDs, then render
+		try {
+			window.__metaCidMap = parseCidMapEntries(textFromHash);
+		} catch (_) {
+			window.__metaCidMap = [];
+		}
+		ta.value = stripNonEditorSections(textFromHash);
 		setEditorCaretToStart();
-		await preloadCidmapFromText(ta.value);
+		// Preload using the full hash text (contains cidmap)
+		await preloadCidmapFromText(textFromHash);
 		doRenderFromEditor();
 	} else {
 		// No hash → current editor text was seeded from embedded XML
