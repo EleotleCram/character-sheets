@@ -1,7 +1,7 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
 import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
-import { renderDerived } from "./render-derived.js";
+import { renderDerived } from "./render-other-sections.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import { ensureTalentDeltas } from "./derived-deltas.js";
 import { md2html } from "./markdown.js";
