@@ -8,6 +8,7 @@ import {
 	toBase64UrlUtf8, fromBase64UrlUtf8, bytesToBase64Url, base64UrlToBytes, compressionAvailable, deflateToBase64Url, inflateFromBase64Url
 } from "./hash.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
+import { pill, mkCard } from "./ui.js";
 
 const $ = (sel) => document.querySelector(sel);
 const text = (el) => (el ? el.textContent.trim() : "");
@@ -320,26 +321,6 @@ function hydrateImages(container, { eager = false } = {}) {
 		}
 		ph.replaceWith(makeErrorBox(dim, alt, null));
 	});
-}
-
-function pill(label, valHTML) {
-	const sp = document.createElement("span");
-	sp.className = "pill";
-	sp.innerHTML = `${label}: <b>${valHTML}</b>`;
-	return sp;
-}
-
-function mkCard(titleHTML, srcEl) {
-	const s = document.createElement("section");
-	s.className = "card";
-	const notitle = !!(srcEl && srcEl.hasAttribute("notitle"));
-	if (srcEl && srcEl.tagName) s.dataset.section = srcEl.tagName;
-	if (titleHTML && !notitle) {
-		const h = document.createElement("h2");
-		h.innerHTML = titleHTML;
-		s.appendChild(h);
-	}
-	return s;
 }
 
 const app = document.getElementById("app");
