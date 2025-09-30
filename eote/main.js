@@ -7,6 +7,7 @@ import { md2html } from "./markdown.js";
 import {
 	toBase64UrlUtf8, fromBase64UrlUtf8, bytesToBase64Url, base64UrlToBytes, compressionAvailable, deflateToBase64Url, inflateFromBase64Url
 } from "./hash.js";
+import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 
 const $ = (sel) => document.querySelector(sel);
 const text = (el) => (el ? el.textContent.trim() : "");
@@ -926,47 +927,6 @@ window.__cidUrlMap = new Map();
 // ===== Editor caret → section detection & scroll ===========================
 // Gate scroll sync until user interacts / explicit events.
 let __allowCaretSync = false;
-function currentEditorSectionName(text, caretPos) {
-	try {
-		// consider text up to caret; find last header line before caret
-		const upTo = text.slice(0, caretPos);
-		const lines = upTo.split("\n");
-		for (let i = lines.length - 1; i >= 0; i--) {
-			const line = lines[i];
-			const m = line && line.match(/^#\s+_?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
-			if (m) {
-				const nameU = (m[1] || "").toUpperCase();
-				// Map to canonical case using existing helper
-				const cased = typeof caseOfSection === "function" ? caseOfSection(nameU) : m[1];
-				return cased || null;
-			}
-		}
-		return null;
-	} catch (e) {
-		return null;
-	}
-}
-function scrollRenderedSectionIntoView(secCase) {
-	if (!secCase) return;
-	try {
-		// Cards/sections are tagged with data-section, historically using UPPERCASE tagName.
-		// Try canonical case first, then UPPERCASE, then lowercase for robustness.
-		let target = app.querySelector(`[data-section="${secCase}"]`);
-		if (!target) {
-			const up = secCase.toUpperCase();
-			target = app.querySelector(`[data-section="${up}"]`);
-		}
-		if (!target) {
-			const lo = secCase.toLowerCase();
-			target = app.querySelector(`[data-section="${lo}"]`);
-		}
-		if (target) {
-			target.scrollIntoView({ block: "nearest", behavior: "smooth" });
-		}
-	} catch (e) {
-		/* no-op */
-	}
-}
 function syncScrollToCaret() {
 	if (!__allowCaretSync) return;
 	if (!ta) return;
