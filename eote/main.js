@@ -87,6 +87,33 @@ function buildHashTextFromEditorAndMeta() {
 	return meta.length ? `${base}\n# _CidMap\n${meta.join("\n")}\n` : base;
 }
 
+// Proactively cache images referenced in the hidden CidMap (so they exist in IDB
+// before first render / during loader animation). Does not rely on editor text.
+async function preloadFromMetaCidMap(entries) {
+	try {
+		const list = Array.isArray(entries) ? entries : [];
+		if (!list.length) return;
+		for (const { hex, url } of list) {
+			try {
+				if (!hex || !url) continue;
+				const have = await getImage(hex);
+				if (have) continue;
+				const { blob, mime } = await fetchBlobViaLink(url);
+				const { hex: got, bytesLen } = await sha256HexOfBlob(blob);
+				if ((got || "").toLowerCase() !== (hex || "").toLowerCase()) {
+					console.warn("[cidmap] SHA-256 mismatch; skipping", { expected: hex, got });
+					continue;
+				}
+				const { thumb, tw, th, w, h } = await makeThumb(blob);
+				const rec = { id: got, blob, mime, bytes: bytesLen, w, h, addedAt: Date.now(), lastUsed: 0, thumb, tw, th };
+				await putImage(rec);
+			} catch (e) {
+				console.warn("[cidmap] prefetch failed for", hex, e);
+			}
+		}
+	} catch (e) { console.warn("[cidmap] preloadFromMetaCidMap failed:", e); }
+}
+
 const app = document.getElementById("app");
 
 // --- RENDERERS -------------------------------------------------------------
@@ -496,8 +523,10 @@ window.addEventListener("hashchange", () => {
 					ta.value = stripNonEditorSections(text);
 					setEditorCaretToStart();
 					__allowCaretSync = true; // user-triggered navigation: allow scroll sync
-					// Ensure local CIDs from full text (with cidmap)
-					await preloadCidmapFromText(text);
+					// Ensure local CIDs directly from hidden meta (editor does not contain cidmap)
+					try {
+						await preloadFromMetaCidMap(window.__metaCidMap);
+					} catch (_) {}
 					doRenderFromEditor();
 				} catch (e) {
 					console.warn("[hash] hashchange inflate failed; ignoring.", e);
@@ -521,7 +550,10 @@ window.addEventListener("hashchange", () => {
 	}
 	ta.value = stripNonEditorSections(decoded);
 	__allowCaretSync = true; // user-triggered navigation: allow scroll sync
-	preloadCidmapFromText(decoded).then(() => {}).catch(() => {});
+	// Ensure local CIDs directly from hidden meta
+	try {
+		preloadFromMetaCidMap(window.__metaCidMap).then(() => {}).catch(() => {});
+	} catch (_) {}
 	doRenderFromEditor();
 });
 
@@ -885,8 +917,10 @@ ta.addEventListener("input", () => {
 		}
 		ta.value = stripNonEditorSections(textFromHash);
 		setEditorCaretToStart();
-		// Preload using the full hash text (contains cidmap)
-		await preloadCidmapFromText(textFromHash);
+		// Preload images directly from hidden meta (editor no longer contains cidmap)
+		try {
+			await preloadFromMetaCidMap(window.__metaCidMap);
+		} catch (_) {}
 		doRenderFromEditor();
 	} else {
 		// No hash → current editor text was seeded from embedded XML
