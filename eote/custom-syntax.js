@@ -67,7 +67,9 @@ function xmlEscape(s) {
 export function xmlToCustomMarkdown(rootEl) {
 	if (!rootEl) return "";
 	const out = [];
-	[...rootEl.children].forEach((secEl) => {
+        [...rootEl.children].forEach((secEl) => {
+                // Never expose Meta in the editor
+                if (secEl.tagName.toUpperCase() === "META") return;
 		const tagU = secEl.tagName.toUpperCase();
 		const tagCase = caseOfSection(tagU);
 		const notitle = secEl.hasAttribute("notitle");
@@ -141,8 +143,14 @@ export function customMarkdownToXml(fencedText) {
 
 	const sections = [];
 	let current = null;
+        let ignore = false; // ignore sections like _CidMap / Meta
 	function pushCurrent() {
-		if (!current) return;
+                if (!current) return;
+                if (ignore) {
+                        current = null;
+                        ignore = false;
+                        return;
+                }
 		// Decide representation based on section type:
 		// - KV sections → parse "Key: Value" lines into child tags
 		// - Others     → verbatim text with "____" → blank lines
@@ -230,7 +238,15 @@ export function customMarkdownToXml(fencedText) {
 		const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
 		if (h) {
 			pushCurrent();
-			current = { name: h[2], notitle: !!h[1], lines: [] };
+                        const name = h[2] || "";
+                        const nameU = name.toUpperCase();
+                        // Ignore special non-editor sections entirely
+                        if (nameU === "CIDMAP" || nameU === "META") {
+                                current = { name, notitle: !!h[1], lines: [] };
+                                ignore = true;
+                                continue;
+                        }
+                        current = { name, notitle: !!h[1], lines: [] };
 			continue;
 		}
 		if (!current) {
