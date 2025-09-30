@@ -491,15 +491,17 @@
   /* --- Cover page --- */
   .cover-page{
     /* Occupy exactly one printable page block so pagination isolates it */
-    min-height: var(--printable-height);
+    height: var(--printable-height);
     box-sizing: border-box;
     display:flex;
     flex-direction: column;
     align-items: center;
-    margin-top: 40mm;
+    padding-top: 40mm;
     text-align: center;
     break-inside: avoid;
     page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
   }
   .cover-page h1{
     margin: 0 0 calc(8mm * var(--ui-scale));
