@@ -329,3 +329,38 @@ export function hydrateImages(container, { eager = false } = {}) {
 	});
 }
 
+// ----- CID map preload (from editor text) ----------------------------------
+// Parse all "cid:sha256-<hex>:<https-url>" lines from editor text
+export function parseCidMapEntries(textBlob) {
+	const out = [];
+	try {
+		const re = /^\s*cid:sha256-([0-9a-f]{64})\s*:(https:\/\/\S+)\s*$/gim;
+		let m;
+		while ((m = re.exec(String(textBlob || "")))) {
+			const hex = (m[1] || "").toLowerCase();
+		 const url = m[2] || "";
+			if (hex && url) out.push({ hex, url });
+		}
+	} catch (_) {}
+	// dedupe by hex
+	const seen = new Set();
+	return out.filter((e) => e.hex && !seen.has(e.hex) && seen.add(e.hex));
+}
+// Ensure all cidmap CIDs exist locally (uses existing ensureCidFromLink/getImage)
+export async function preloadCidmapFromText(editorText) {
+	try {
+		const entries = parseCidMapEntries(editorText);
+		if (!entries.length) return;
+		for (const { hex } of entries) {
+			try {
+				const have = await getImage(hex);
+				if (!have) await ensureCidFromLink(hex);
+			} catch (e) {
+				console.warn("[cidmap] prefetch failed for", hex, e);
+			}
+		}
+	} catch (e) {
+		console.warn("[cidmap] preloadCidmapFromText failed:", e);
+	}
+}
+
