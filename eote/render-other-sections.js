@@ -3,9 +3,9 @@ import { md2html } from "./markdown.js";
 import { hydrateInlineDice } from "./render-markdown-section.js";
 
 const text = (el) => (el ? el.textContent.trim() : "");
+const app = document.getElementById("app");
 
 export function renderDerived(el) {
-	const app = document.getElementById("app");
 	const sec = mkCard("Derived Stats", el);
 	const kv = document.createElement("div");
 	kv.className = "kv kv-grid";
@@ -78,9 +78,23 @@ export function renderDerived(el) {
 	app.appendChild(sec);
 }
 
+export function renderCharacteristics(el) {
+	const sec = mkCard("Characteristics", el);
+	const grid = document.createElement("div");
+	grid.className = "grid";
+	["Brawn", "Agility", "Intellect", "Cunning", "Willpower", "Presence"].forEach((k) => {
+		const v = text(el.querySelector(":scope > " + k));
+		const d = document.createElement("div");
+		d.className = "pill";
+		d.innerHTML = `<b>${k}</b>&nbsp;${v}`;
+		grid.appendChild(d);
+	});
+	sec.appendChild(grid);
+	app.appendChild(sec);
+}
+
 export function renderHeader(el, opts = {}) {
 	const { hydrateImages } = opts;
-	const app = document.getElementById("app");
 
 	function renderCoverIfAny(headerEl) {
 		try {

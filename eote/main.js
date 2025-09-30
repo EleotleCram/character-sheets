@@ -1,7 +1,7 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
 import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
-import { renderDerived, renderHeader } from "./render-other-sections.js";
+import { renderDerived, renderHeader, renderCharacteristics } from "./render-other-sections.js";
 import { renderMarkdownSection, hydrateInlineDice } from "./render-markdown-section.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import {
@@ -38,21 +38,6 @@ function rawText(el) {
 const app = document.getElementById("app");
 
 // --- RENDERERS -------------------------------------------------------------
-
-function renderCharacteristics(el) {
-	const sec = mkCard("Characteristics", el);
-	const grid = document.createElement("div");
-	grid.className = "grid";
-	["Brawn", "Agility", "Intellect", "Cunning", "Willpower", "Presence"].forEach((k) => {
-		const v = text(el.querySelector(":scope > " + k));
-		const d = document.createElement("div");
-		d.className = "pill";
-		d.innerHTML = `<b>${k}</b>&nbsp;${v}`;
-		grid.appendChild(d);
-	});
-	sec.appendChild(grid);
-	app.appendChild(sec);
-}
 
 function renderGear(el) {
 	renderMarkdownSection("Gear", el, { injectCredits: true, hydrateImages });
