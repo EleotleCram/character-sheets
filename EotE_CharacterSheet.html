@@ -2561,6 +2561,34 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
     const ab = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
     return new TextDecoder().decode(new Uint8Array(ab));
   }
+  // --- Dev helper: expose decoded-hash dumper --------------------------------
+  // Prints the editor text represented by location.hash to the console.
+  // Supports both plain base64url and deflate ('z:') forms.
+  async function __decodeCurrentHash(){
+    try{
+      const raw = (location.hash || '').replace(/^#/, '');
+      if (!raw) return null;
+      if (/^z:/.test(raw)){
+        if (compressionAvailable()){
+          try{ return await inflateFromBase64Url(raw.slice(2)); }
+          catch(_){ return null; }
+        } else {
+          return null;
+        }
+      }
+      return fromBase64UrlUtf8(raw);
+    }catch(_){ return null; }
+  }
+  window.printDecodedHash = async function(){
+    try{
+      const txt = await __decodeCurrentHash();
+      if (txt == null){
+        console.log('[hash] Decoded text: <none or unsupported compression>');
+      } else {
+        console.log('----- Decoded #hash begin -----\n' + txt + '\n----- Decoded #hash end -----');
+      }
+    }catch(e){ console.warn('[hash] printDecodedHash failed:', e); }
+  };
   function updateHashFromEditor(editorText){
     (async ()=>{
       const base = location.pathname + location.search;
@@ -3347,6 +3375,9 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   });
 
   // Print hooks: eagerly hydrate all placeholders before print
+  try{
+    console.info('[EotE] Dev helper ready: call window.printDecodedHash() to log the decoded editor text from the URL hash.');
+  }catch(_){}
   window.addEventListener('beforeprint', () => {
     try{ hydrateImages(document.getElementById('app')||document.body, { eager:true }); }catch(_){}
   });
