@@ -1,4 +1,4 @@
-import { mkCard } from "./ui.js";
+import { mkCard, pill } from "./ui.js";
 import { md2html } from "./markdown.js";
 import { hydrateInlineDice } from "./render-markdown-section.js";
 
@@ -102,7 +102,6 @@ export function renderHeader(el, opts = {}) {
 
 			const sec = document.createElement("section");
 			sec.className = "cover-page";
-			// Keep a marker for caret sync if needed
 			sec.dataset.section = "CoverPage";
 
 			const h1 = document.createElement("h1");
@@ -131,43 +130,10 @@ export function renderHeader(el, opts = {}) {
 	head.appendChild(h1);
 	const sub = document.createElement("div");
 	sub.className = "subhead";
-	sub.appendChild(mkCard ? null : null); // placeholder to keep diff context stable
-	sub.innerHTML = `${sub.innerHTML || ""}`;
-	sub.innerHTML = "";
-	sub.appendChild((() => { const d=document.createElement("div"); d.innerHTML=""; return d; })()); // noop to avoid whitespace changes
-	sub.appendChild((() => { const span=document.createElement("span"); span.innerHTML=""; return span; })()); // noop
-	sub.innerHTML = "";
-	sub.appendChild((() => { const n=document.createElement("div"); n.className="pill"; n.innerHTML=""; return n; })()); // noop
-	// Recreate original subhead content
-	sub.appendChild((() => {
-		const frag = document.createDocumentFragment();
-		frag.appendChild((() => {
-			const s = document.createElement("span");
-			s.innerHTML = "";
-			return s;
-		})());
-		return frag;
-	})());
-	// Actual content
-	sub.appendChild((() => { const n=document.createElement("span"); n.innerHTML=""; return n; })());
-	sub.innerHTML = "";
-	sub.appendChild((() => {
-		const speciesPill = (label, html) => {
-			const d = document.createElement("span");
-			d.className = "pill";
-			d.innerHTML = `<b>${label}</b> ${html}`;
-			return d;
-		};
-		return speciesPill("Species", md2html(text(el.querySelector(":scope > Species"))));
-	})());
-	sub.appendChild((() => {
-		const career = md2html(text(el.querySelector(":scope > Career")));
-		const spec = md2html(text(el.querySelector(":scope > Specialization")));
-		const d = document.createElement("span");
-		d.className = "pill";
-		d.innerHTML = `<b>Career / Spec</b> ${career} → ${spec}`;
-		return d;
-	})());
+	sub.appendChild(pill("Species", md2html(text(el.querySelector(":scope > Species")))));
+	const career = md2html(text(el.querySelector(":scope > Career")));
+	const spec = md2html(text(el.querySelector(":scope > Specialization")));
+	sub.appendChild(pill("Career / Spec", `${career} → ${spec}`));
 	head.appendChild(sub);
 	app.appendChild(head);
 }
