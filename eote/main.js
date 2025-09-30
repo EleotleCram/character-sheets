@@ -10,6 +10,7 @@ import {
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { pill, mkCard } from "./ui.js";
 import { sectionLines } from "./section-lines.js";
+import { __decodeCurrentHash, updateHashFromEditor, tryLoadFromHashIntoEditor } from "./url-hash.js";
 
 const $ = (sel) => document.querySelector(sel);
 const text = (el) => (el ? el.textContent.trim() : "");
@@ -865,29 +866,6 @@ function setEditorCaretToStart() {
 	} catch (_) {}
 }
 
-// --- Dev helper: expose decoded-hash dumper --------------------------------
-// Prints the editor text represented by location.hash to the console.
-// Supports both plain base64url and deflate ('z:') forms.
-async function __decodeCurrentHash() {
-	try {
-		const raw = (location.hash || "").replace(/^#/, "");
-		if (!raw) return null;
-		if (/^z:/.test(raw)) {
-			if (compressionAvailable()) {
-				try {
-					return await inflateFromBase64Url(raw.slice(2));
-				} catch (_) {
-					return null;
-				}
-			} else {
-				return null;
-			}
-		}
-		return fromBase64UrlUtf8(raw);
-	} catch (_) {
-		return null;
-	}
-}
 window.printDecodedHash = async function () {
 	try {
 		const txt = await __decodeCurrentHash();
@@ -900,80 +878,6 @@ window.printDecodedHash = async function () {
 		console.warn("[hash] printDecodedHash failed:", e);
 	}
 };
-function updateHashFromEditor(editorText) {
-	(async () => {
-		const base = location.pathname + location.search;
-		if (!editorText) {
-			const url = base;
-			try {
-				history.replaceState(null, "", url);
-			} catch (e) {
-				try {
-					location.hash = "";
-				} catch (_) {
-					/* no-op */
-				}
-			}
-			return;
-		}
-		let encodedPlain = "";
-		try {
-			encodedPlain = toBase64UrlUtf8(editorText);
-		} catch (_) {}
-		let choose = encodedPlain;
-		if (compressionAvailable()) {
-			try {
-				const encZ = await deflateToBase64Url(editorText);
-				if (encZ && "z:".length + encZ.length < encodedPlain.length) {
-					choose = "z:" + encZ;
-				}
-			} catch (_) {
-				/* fallback to plain */
-			}
-		}
-		const url = base + "#" + choose;
-		try {
-			history.replaceState(null, "", url);
-		} catch (e) {
-			console.warn("[hash] replaceState failed; falling back to location.hash:", e);
-			try {
-				location.hash = choose;
-			} catch (e2) {
-				console.warn("[hash] Failed to set location.hash:", e2);
-			}
-		}
-	})();
-}
-function tryLoadFromHashIntoEditor(textarea) {
-	const rawFull = (location.hash || "").replace(/^#/, "");
-	if (!rawFull) return false;
-	if (/^z:/.test(rawFull)) {
-		const payload = rawFull.slice(2);
-		if (compressionAvailable()) {
-			(async () => {
-				try {
-					const text = await inflateFromBase64Url(payload);
-					textarea.value = text;
-					setEditorCaretToStart();
-					doRenderFromEditor();
-				} catch (e) {
-					console.warn("[hash] Failed to inflate compressed hash; leaving defaults intact.", e);
-				}
-			})();
-			return true;
-		} else {
-			console.warn("[hash] Compressed hash present but CompressionStream unsupported; leaving defaults intact.");
-			return false;
-		}
-	}
-	const decoded = fromBase64UrlUtf8(rawFull);
-	if (decoded == null) {
-		console.warn("[hash] Hash present but could not be decoded; leaving defaults intact.");
-		return false;
-	}
-	textarea.value = decoded;
-	return true;
-}
 
 // Parse editor → XML → render; on success, update the hash.
 function doRenderFromEditor() {
