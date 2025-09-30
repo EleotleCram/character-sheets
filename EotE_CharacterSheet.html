@@ -2105,7 +2105,6 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // Prepare blob URL lifecycle (first render)
   window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
   window.__cidUrlMap = new Map();
-  renderFromRoot(initialRoot);
 
   // --- Screen-only pagination (packs cards into fixed-height "paper" pages) --
   function simulatePagination(){
@@ -2723,14 +2722,6 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
   // Place caret at start to avoid initial "scroll to last section".
   setEditorCaretToStart();
 
-  // If a valid hash is present, load it into the editor and render from that,
-  // ignoring the embedded XML (backward compatible fallback otherwise).
-  (function(){
-    if (tryLoadFromHashIntoEditor(ta)){
-      setEditorCaretToStart(); // keep caret at top on boot
-      doRenderFromEditor();    // scroll sync is suppressed until user interacts
-    }
-  })();
 
   // ---- One-frame px snap → animate to vw; reverse on close ----
   const PANEL_SHIFT_VW = 52.25;
@@ -3373,6 +3364,67 @@ Light Blaster Pistol | Ranged (Light) | 5      | Medium | 4    | Stun Setting</p
       }
     });
   });
+
+  // ===== Preload cidmap CIDs before the very first render ====================
+  // Parse all "cid:sha256-<hex>:<https-url>" lines from editor text
+  function parseCidMapEntries(textBlob){
+    const out = [];
+    try{
+      const re = /^\s*cid:sha256-([0-9a-f]{64})\s*:(https:\/\/\S+)\s*$/gmi;
+      let m;
+      while ((m = re.exec(String(textBlob||'')))){
+        const hex = (m[1]||'').toLowerCase();
+        const url = m[2]||'';
+        if (hex && url) out.push({ hex, url });
+      }
+    }catch(_){}
+    // dedupe by hex
+    const seen = new Set();
+    return out.filter(e => (e.hex && !seen.has(e.hex)) && seen.add(e.hex));
+  }
+  // Ensure all cidmap CIDs exist locally (uses existing ensureCidFromLink/getImage)
+  async function preloadCidmapFromText(editorText){
+    try{
+      const entries = parseCidMapEntries(editorText);
+      if (!entries.length) return;
+      for (const { hex } of entries){
+        try{
+          const have = await getImage(hex);
+          if (!have){
+            // ensureCidFromLink() will consult editor text for the original URL
+            await ensureCidFromLink(hex);
+          }
+        }catch(e){
+          console.warn('[cidmap] prefetch failed for', hex, e);
+        }
+      }
+    }catch(e){
+      console.warn('[cidmap] preloadCidmapFromText failed:', e);
+    }
+  }
+
+  // ===== Bootstrap initial render (after fonts gate, before first paint) =====
+  (async function bootstrap(){
+    // Decide initial editor text: prefer #hash if decodable; else existing ta.value
+    let textFromHash = null;
+    try{
+      if (typeof __decodeCurrentHash === 'function'){
+        textFromHash = await __decodeCurrentHash();
+      }
+    }catch(_){}
+
+    if (textFromHash != null){
+      // Use hash text → ensure local CIDs, then render from editor
+      ta.value = textFromHash;
+      setEditorCaretToStart();
+      await preloadCidmapFromText(ta.value);
+      doRenderFromEditor();
+    } else {
+      // No hash → current editor text was seeded from embedded XML
+      await preloadCidmapFromText(ta.value);
+      renderFromRoot(initialRoot);
+    }
+  })();
 
   // Print hooks: eagerly hydrate all placeholders before print
   try{
