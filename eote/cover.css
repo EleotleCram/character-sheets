@@ -1,0 +1,29 @@
+/* --- Cover page --- */
+.cover-page{
+  /* Occupy exactly one printable page block so pagination isolates it */
+  height: var(--printable-height);
+  box-sizing: border-box;
+  display:flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 40mm;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: page;
+  page-break-after: always;
+}
+.cover-page h1{
+  margin: 0 0 calc(8mm * var(--ui-scale));
+  font-size: calc(22pt * var(--ui-scale));
+}
+.cover-image{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+/* Match Add Image tile border tone; give a soft radius */
+.cover-image img{
+  border-radius: 8px;
+  border: 1px solid #c7c7c7;
+}

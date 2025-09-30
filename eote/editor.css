@@ -1,0 +1,111 @@
+/* --- Inline Editor (screen-only) --- */
+:root { --editor-tab-width: 34px; }
+.editor-tab{
+  position: absolute;
+  top: 8mm;                /* keeps clear of page chrome */
+  left: calc(-1 * var(--editor-tab-width));
+  z-index: 10001;
+  background: var(--panel);
+  color: var(--ink);
+  border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  border-right: none;
+  border-top-left-radius: calc(3mm * var(--ui-scale));
+  border-bottom-left-radius: calc(3mm * var(--ui-scale));
+  padding: calc(3mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+  cursor: pointer;
+  /* vertical label */
+  writing-mode: vertical-rl;
+  user-select: none;
+  width: var(--editor-tab-width);
+  box-sizing: border-box;
+  text-align: center;
+}
+.editor-tab span{
+  transform: rotate(180deg);
+}
+.editor-tab.active{
+  z-index: 10003;
+}
+.editor-tab.active span{
+  font-weight: 700;
+  font-family:"DejaVu Sans Bold V1","DejaVu Sans V1",sans-serif;
+}
+.editor-tab:not(.active){
+  border-right: calc(0.30mm * var(--ui-scale)) solid var(--line);
+}
+
+.editor-panel{
+  position: fixed;
+  top: 0;
+  /* allow tabs to "peek" outside the panel; inner panes handle their own scroll */
+  overflow: visible;
+  right: 0;
+  width: 44vw;
+  height: 100vh;
+  background: #fff;
+  border-left: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  box-shadow: -0.8mm 0 3mm rgba(0,0,0,.08);
+  /* fully offscreen; tab peeks in via its negative left offset */
+  transform: translateX(100%);
+  transition: transform 220ms ease-out;
+  z-index: 10000;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+/* When the side panel is open, keep page scroll but hide its scrollbar */
+body.panel-open{
+  overflow: auto;                 /* allow wheel/trackpad scroll on the page */
+}
+body.panel-open::-webkit-scrollbar{
+  display: none;                  /* WebKit: hide scrollbar */
+}
+/* Firefox-only: hide scrollbar while preserving scrollability */
+@-moz-document url-prefix() {
+  html.panel-open{
+    /* Chrome sometimes misbehaves if this is applied globally; keep it Firefox-only */
+    scrollbar-width: none;
+  }
+}
+.editor-panel.open{ transform: translateX(0); }
+
+.editor-header{ display:none; }
+
+#editorText{
+  position:absolute;
+  width: 100%; height: 100%;
+  border: none; resize: none; outline: none;
+  padding: 10px 12px;
+  font: 12pt/1.35 "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color: var(--ink); background: #fff;
+  box-sizing: border-box;        /* include padding in the 100% height */
+  overflow: auto;                 /* scroll inside panel */
+  overscroll-behavior: contain;   /* prevent scroll chaining to page */
+  scrollbar-gutter: stable;       /* reserve gutter to avoid layout shift */
+  tab-size: 2;
+  overflow-anchor: none;          /* keep caret line from snapping to top on edits */
+  white-space: pre-wrap;          /* preserve newlines, allow soft wrap */
+  overflow-wrap: anywhere;        /* avoid horizontal scrollbars */
+}
+
+/* Help pane (shares the editor panel; toggled vs textarea) */
+.help-pane{
+  position:absolute;
+  inset: 0;
+  overflow:auto;
+  padding: 12px 14px 18px;
+  font: 12pt/1.45 "DejaVu Sans V1", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+  line-height: 2;
+  color: var(--ink); background: #fff;
+  overscroll-behavior: contain;   /* prevent scroll chaining to page */
+  scrollbar-gutter: stable;       /* keep vertical gutter stable */
+  display:none;
+}
+.help-pane h2{ margin: 0 0 8px; font-size: 14pt; }
+.help-pane h3{ margin: 14px 0 6px; font-size: 11pt; text-transform:uppercase; color:var(--muted); letter-spacing:.02em; }
+.help-pane p{ margin: 6px 0; }
+.help-pane code{ font-family: "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 90%; }
+.help-pane ul{ margin: 6px 0 8px 1.25em; }
+/* Don’t print editor chrome */
+@media print{
+  .editor-tab, .editor-panel{ display:none !important; }
+}

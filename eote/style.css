@@ -1,0 +1,471 @@
+:root{
+  /* GLOBAL SCALE KNOB: 1.00 = original; try 1.12 for +12% */
+  --ui-scale: 1.14;
+  --ui-zoom: 1.15;
+
+  --page-margin: 7mm;
+  --page-height: 297mm; /* A4 height */
+  --printable-height: calc(var(--page-height) - 2 * var(--page-margin));
+  --page-guide-thickness: 0.30mm;
+  --page-guide-opacity: .18;
+
+  --page-bg:#ffffff;   /* page background */
+  --viewer-bg:#e7e7e7; /* viewer background */
+  --panel:#ffffff;     /* card/panel background */
+  --ink:#111111;       /* primary text */
+  --muted:#555555;     /* secondary text */
+  --accent:#111111;    /* accent lines/quotes */
+  --line:#bbbbbb;      /* dividers/borders */
+}
+
+/* Base (use physical units so screen ≈ print; scale with --ui-scale) */
+html,body{
+  background:var(--page-bg); color:var(--ink);
+  font-family:"DejaVu Sans V1",system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+  font-size: calc(11pt * var(--ui-scale));
+  line-height: 1.4;
+  margin:0; padding:0;
+}
+
+/* Paper size & margins (A4). For Letter, change size & wrap width below. */
+@page{ size:A4; margin:var(--page-margin); orientation: portrait; }
+
+/* Content width matches printable area (no transform/zoom) */
+.wrap{
+  width: calc(210mm - var(--page-margin) - var(--page-margin));   /* A4 width minus 2×7mm margin */
+  max-width:none;
+  margin:0 auto;
+  padding:0;
+}
+
+@media screen {
+  html,body{
+    background:var(--viewer-bg);
+  }
+  /* On screen, the simulated paper is full A4 width */
+  .wrap{
+    width: 210mm;
+  }
+  /* Keep page size the same, but scale the content on screen visually */
+  .wrap{
+    transform: scale(var(--ui-zoom));
+    transform-origin: top center;
+    transition: margin-right 220ms ease-out;
+    /* Screen-only page-break guides (simulate pagination): a faint horizontal
+       rule repeats every printable page height (A4 minus top/bottom margins). */
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent, transparent calc(var(--printable-height) - var(--page-guide-thickness)),
+      rgba(0,0,0,var(--page-guide-opacity)) calc(var(--printable-height) - var(--page-guide-thickness)),
+      rgba(0,0,0,var(--page-guide-opacity)) var(--printable-height)
+    );
+    background-size: 100% var(--printable-height);
+    background-repeat: repeat-y;
+  }
+  /* Screen-only pagination chrome */
+  #app{
+    /* center pages stack in the wrap */
+    display: block;
+  }
+  .pages{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: calc(6mm * var(--ui-scale));
+    padding: calc(6mm * var(--ui-scale)) 0;
+  }
+  /* A "paper" that matches A4 (outer); inner adds margin padding */
+  .page{
+    background: var(--page-bg);
+    width: 210mm;
+    height: 297mm;
+    padding: 0;
+
+    box-shadow: 0 1.2mm 4mm rgba(0,0,0,.18);
+    border: calc(0.20mm * var(--ui-scale)) solid #ddd;
+    overflow: hidden;            /* no partial spillover */
+    position: relative;
+  }
+  /* Margin simulation is on the inner, so flow area matches printable box */
+  .page__inner{
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--page-margin);
+    overflow: hidden; /* we clip visually; measurement still uses scrollHeight */
+  }
+}
+
+/* Ensure print is unaffected by screen pagination wrappers */
+@media print{
+  .pages{ display:block; padding:0; }
+  .page{
+    width:auto; height:auto; overflow:visible;
+    background: transparent; box-shadow:none; border:none;
+  }
+}
+
+/* Cards & headings */
+.card{
+  background:var(--panel);
+  border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  border-radius: calc(3mm * var(--ui-scale));
+  padding: calc(6mm * var(--ui-scale));
+  margin: calc(5mm * var(--ui-scale)) 0;
+  font-weight: 400;
+}
+.card:first-child{
+  margin-top:0;
+}
+.card:last-child{
+  margin-bottom:0;
+}
+.card li, .card p, .card .muted {
+  text-align: justify;
+  font-weight: 300;
+}
+h1{ display: flex; font-size: calc(18pt * var(--ui-scale)); margin: 0 0 calc(2mm * var(--ui-scale)); }
+h2{
+  display: flex;
+  font-size: calc(12pt * var(--ui-scale));
+  letter-spacing:.02em; color:var(--muted);
+  margin: 0 0 calc(3mm * var(--ui-scale));
+  text-transform:uppercase;
+}
+
+/* Webfont loading gate: hide main render while fonts load; show slim progress bar */
+body.fonts-loading .wrap{
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+#fontProgress{
+  position: fixed;
+  top: 0; left: 0;
+  height: 3px;
+  width: 0;
+  background: var(--ink);
+  z-index: 10002;
+  transition: width 180ms ease-out, opacity 220ms ease-out;
+}
+@media print{ #fontProgress{ display:none !important; } }
+
+/* Font wiring for DejaVu stack */
+b, strong, h1, h2, th, .dice-plus{
+  font-family:"DejaVu Sans Bold V1","DejaVu Sans V1",sans-serif;
+}
+/* Light body copy */
+.card li, .card p, .card .muted{
+  font-family:"DejaVu Sans ExtraLight","DejaVu Sans V1",sans-serif;
+}
+/* Subhead (Species / Career pills) */
+.subhead{
+  color:var(--muted);
+  margin-bottom: calc(3mm * var(--ui-scale));
+  display:flex; gap: calc(2mm * var(--ui-scale)); flex-wrap:wrap;
+}
+
+/* Key-value / grid blocks */
+.kv{ display:flex; flex-wrap:wrap; gap: calc(3mm * var(--ui-scale)) calc(6mm * var(--ui-scale)); margin: calc(2mm * var(--ui-scale)) 0 0; }
+.kv b{ color:var(--muted); font-weight:600; }
+.kv.kv-grid{
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap: calc(6mm * var(--ui-scale)); row-gap: calc(3mm * var(--ui-scale));
+}
+.kv-item{ display:block; }
+.kv-item .line{ display:inline; }
+
+/* Characteristics grid */
+.grid{ display:grid; gap: calc(2mm * var(--ui-scale)); grid-template-columns:repeat(6,1fr); }
+
+/* Pills */
+.pill{
+  display:inline-block;
+  padding: calc(0.9mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+  border: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  border-radius:999px;
+  font-size: calc(9pt * var(--ui-scale));
+  color:var(--ink); background:#fff;
+}
+
+/* Tables */
+table{ width:100%; border-collapse:collapse; font-size: calc(10pt * var(--ui-scale)); }
+th,td{
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  padding: calc(2.6mm * var(--ui-scale)) calc(2mm * var(--ui-scale));
+  vertical-align:middle;
+}
+th{
+  color:var(--muted); text-align:left; font-weight:600; text-transform:uppercase;
+  /* font-size: calc(8.5pt * var(--ui-scale)); letter-spacing:.04em; */
+}
+/* Default: omit bottom border on the last row for tables we render */
+table tr:last-of-type td{ border-bottom:none; }
+
+/* Explicit opt-in: restore the bottom border when header is followed by "_______" */
+table.table-with-last-row-border tr:last-of-type td{
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+}
+
+/* Lists & muted text */
+.muted{ color:var(--muted); }
+ul{ margin:0; padding-left: calc(5mm * var(--ui-scale)); }
+
+/* Creed callout */
+.creed{
+  font-style:italic;
+  border-left: calc(0.8mm * var(--ui-scale)) solid var(--accent);
+  padding-left: calc(3mm * var(--ui-scale));
+  color:var(--muted);
+}
+
+/* Dice rendering */
+.dice{ white-space:nowrap; }
+.dice-plus{
+  display:inline-block;
+  margin: 0 calc(2.5mm * var(--ui-scale));
+  position:relative;
+  top: calc(0mm * var(--ui-scale));
+  left: calc(-0.8mm * var(--ui-scale));
+  font-weight:700; color:#555; line-height:1;
+  font-size: inherit;
+}
+.legend{
+  position: relative;
+  top: 2mm;
+  display:flex; gap: calc(3mm * var(--ui-scale)); align-items:center;
+  color:var(--muted); font-size: calc(9pt * var(--ui-scale)); margin-top: calc(3mm * var(--ui-scale));
+}
+/* Dice icons: scale by height in mm via the same factor */
+.dicon{
+  height: calc(6mm * var(--ui-scale));
+  width:auto;
+  margin-right: calc(1.5mm * var(--ui-scale));
+  vertical-align: calc(-1.8mm * var(--ui-scale));
+}
+
+/* Narrow skills card on its own page */
+.card { break-inside: avoid; }
+.card-narrow{
+  position: relative;
+  max-width:80mm;                   /* slim inlay */
+  margin-left:auto; margin-right:0;
+  font-size:80%;
+}
+/* fold guide exactly at the inner edge of the right page margin
+ (i.e., the wrap's right edge, where content ends) */
+.card-narrow::before{
+  content:"";
+  position:absolute;
+  top: calc(-3mm * var(--ui-scale));     /* extend a bit beyond the card */
+  bottom: calc(-3mm * var(--ui-scale));
+  left: calc( -1.0 * var(--page-margin));
+  border-right: calc(0.30mm * var(--ui-scale)) dashed var(--line);
+  opacity:.9;
+  pointer-events:none;
+}
+/* tighter table for the narrow card */
+.table-narrow{ width:100%; border-collapse:collapse; font-size:inherit; }
+.table-narrow th, .table-narrow td{
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  padding: calc(1.6mm * var(--ui-scale)) calc(1.5mm * var(--ui-scale));
+  vertical-align:middle;
+}
+.table-narrow th{
+  color:var(--muted); text-align:left; font-weight:600; text-transform:uppercase;
+  /* font-size: calc(8.5pt * var(--ui-scale)); letter-spacing:.04em; */
+}
+
+/* Two-column Gear layout (independent bulleted lists) */
+.gear-columns{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap: calc(6mm * var(--ui-scale));
+}
+.gear-col{position: relative;}
+.gear-col ul{ margin:0; padding-left: calc(5mm * var(--ui-scale)); }
+.gear-col li{
+  padding: calc(1.8mm * var(--ui-scale)) 0;
+  list-style: disc;
+}
+.credits{
+  position: absolute;
+  top: -10.25mm;
+  /* right: 1.5mm; */
+  left:0mm;
+  display: inline-block;
+  font-weight: 100;
+  color: var(--ink);
+  font-family:"DejaVu Sans ExtraLight","DejaVu Sans V1",sans-serif;
+}
+
+.weapons-table tr:last-of-type td{border-bottom:none;}
+
+/* Inline write-in line for new items */
+.writein.line{
+  display:inline-block;
+  min-width: calc(70mm * var(--ui-scale));
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  height:1.1em;
+  vertical-align:-0.2mm;
+}
+
+/* Square boxes for consumables (inline) */
+.boxes{
+  position: relative;
+  top: 2mm;
+  left: -1.2mm;
+}
+.box{
+  display:inline-block;
+  width: calc(4mm * var(--ui-scale));
+  height: calc(4mm * var(--ui-scale));
+  border: calc(0.30mm * var(--ui-scale)) solid var(--ink);
+  margin-left: calc(1.5mm * var(--ui-scale));
+  margin-right: calc(1mm * var(--ui-scale));
+  vertical-align:-0.4mm;
+}
+
+/* Write-in blanks for changing values */
+.writein{
+  display:inline-block;
+  min-width: calc(12mm * var(--ui-scale));
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  height:1.1em;               /* em ties to scaled font-size already */
+  vertical-align: calc(-0.5mm * var(--ui-scale));
+}
+
+/* Full-width write-in blocks (multi-line feel) */
+.writein.block{
+  display:block;
+  width:100%;
+  min-height:1.3em;           /* one line; you can duplicate for more lines */
+  margin: calc(1.6mm * var(--ui-scale)) 0;
+}
+
+/* Experience rows: label + fill that expands */
+.li-row{
+  display:flex;
+  align-items:baseline;
+  gap: calc(2mm * var(--ui-scale));
+}
+.writein.fill{
+  flex:1;
+  min-width:0;            /* allow shrinking so it actually fills */
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+  height:1.1em;
+}
+
+/* Notes list: remove bullets, keep spacing tidy */
+.notes-list{
+  list-style:none;
+  padding:0;
+  margin:0;
+}
+.notes-list li{
+  padding: calc(1.6mm * var(--ui-scale)) 0;
+  border-bottom: calc(0.30mm * var(--ui-scale)) solid var(--line);
+}
+.notes-list li:last-child{ border-bottom:none; }
+
+/* A slimmer box you can reuse for tick/check */
+.box.small{
+  width: calc(3.2mm * var(--ui-scale));
+  height: calc(3.2mm * var(--ui-scale));
+  margin-right: calc(2mm * var(--ui-scale));
+  vertical-align: -0.3mm;
+}
+
+/* Two-sided inlay container: cards on both sides of a centered fold line */
+.inlay-duo{
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr calc(2 * var(--page-margin)) 1fr; /* page-margin gap around center */
+  column-gap: 0;
+  align-items: start;
+  margin: calc(5mm * var(--ui-scale)) 0; /* match card rhythm */
+}
+
+/* Center fold guide (moved from the single card to the container) */
+.inlay-duo::before{
+  content:"";
+  position:absolute;
+  top: calc(-3mm * var(--ui-scale));
+  bottom: calc(-3mm * var(--ui-scale));
+  left: 50%;
+  border-left: calc(0.30mm * var(--ui-scale)) dashed var(--line);
+  opacity:.9;
+  pointer-events:none;
+}
+
+/* Narrow cards inside the duo: hug the center gap */
+.inlay-duo .card-narrow{
+  max-width:80mm;
+  margin:0;              /* no auto-right; we place via grid */
+  position: static;      /* no absolute here */
+  font-size:80%;
+  break-inside: avoid;
+}
+
+/* Old per-card fold guide off when in duo */
+.inlay-duo .card-narrow::before{ content:none; }
+
+/* Place the twins */
+.inlay-duo .card-narrow.left { grid-column: 1; justify-self: end; }
+.inlay-duo .card-narrow.right{ grid-column: 3; justify-self: start; }
+
+/* Fit wrapper: forces its own page and reserves scaled height */
+/* Reserve scaled height; prevent pagination into the inlay */
+.inlay-fit{
+  position: relative;
+  /* force the inlay to begin on a RIGHT (odd) page in duplex */
+  page-break-before: right;
+  break-before: right;
+
+  break-inside: avoid;
+  page-break-inside: avoid;
+
+  /* reserve the scaled height computed in JS */
+  height: calc(var(--inlay-scale, 1) * var(--inlay-natural-px, 0px));
+}
+
+/* Uniform top-center scale; no absolute positioning needed */
+.inlay-fit > .inlay-duo{
+  transform: scale(var(--inlay-scale, 1));
+  transform-origin: top center;
+  margin: 0; /* keep math clean */
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Tables inside shouldn't try to split in any engine */
+.inlay-fit table,
+.inlay-fit thead,
+.inlay-fit tbody,
+.inlay-fit tr,
+.inlay-fit td,
+.inlay-fit th{
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* screen-only: cancel out the pre-print shrink so it's readable while debugging */
+@media screen {
+  .inlay-fit > .inlay-duo{
+    transform: scale(var(--inlay-screen-comp, 1));
+    transform-origin: top center;
+  }
+}
+
+/* Keep line weights consistent in print */
+*{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+
+/* Optional: stack 2×2 grids on narrow screens (also scaled) */
+@media (max-width:640px){
+  .kv.kv-grid{ grid-template-columns:1fr; }
+}
+
+/* --- If you use Letter instead of A4, replace the @page above and use:
+@page{ size:Letter; margin:7mm; }
+.wrap{ width: calc(215.9mm - 14mm); }
+--- */
