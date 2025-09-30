@@ -1,6 +1,7 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
 import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
+import { renderDerived } from "./render-derived.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import { ensureTalentDeltas } from "./derived-deltas.js";
 import { md2html } from "./markdown.js";
@@ -674,79 +675,6 @@ function renderCharacteristics(el) {
 		grid.appendChild(d);
 	});
 	sec.appendChild(grid);
-	app.appendChild(sec);
-}
-
-function renderDerived(el) {
-	const sec = mkCard("Derived Stats", el);
-	const kv = document.createElement("div");
-	kv.className = "kv kv-grid";
-
-	const num = (s, d = 0) => {
-		const n = parseInt((s ?? "").toString().trim(), 10);
-		return Number.isFinite(n) ? n : d;
-	};
-	const D = (sel) => text(el.querySelector(":scope > " + sel));
-
-	// identify if this character is a droid
-	const isDroid = text(document.querySelector("CharacterSheet > Header > Species")).trim().toLowerCase() === "droid";
-	const woundsLabel = isDroid ? "Defects" : "Wounds";
-
-	// pull from source
-	const brawn = num(document.querySelector("CharacterSheet > Characteristics > Brawn")?.textContent, 0);
-	const willpower = num(document.querySelector("CharacterSheet > Characteristics > Willpower")?.textContent, 0);
-	// armor soak from Gear (+N soak)
-	const gearText = text(document.querySelector("CharacterSheet > Gear"));
-	const armorSoak = (gearText.match(/\+(\d+)\s*soak/gi) || [])
-		.map((s) => num(s.replace(/[^0-9]/g, ""), 0))
-		.reduce((a, b) => a + b, 0);
-	// Dynamic totals: 10 + current stat + stable talent delta (and Soak base + delta)
-	const deltas = window.__talentDeltas || { wound: 0, strain: 0, soak: 0 };
-	const woundsBase = 10 + brawn;
-	const strainBase = 10 + willpower;
-	const woundsTotal = woundsBase + (deltas.wound || 0);
-	const strainTotal = strainBase + (deltas.strain || 0);
-	const soakBase = brawn + armorSoak;
-	const soakTotal = soakBase + (deltas.soak || 0);
-	const defR = num(D("DefenseRanged"), 0);
-	const defM = num(D("DefenseMelee"), 0);
-
-	// talent deltas by difference
-	const soakTalent = Math.max(0, deltas.soak || 0);
-	const woundTalent = Math.max(0, deltas.wound || 0);
-	const strainTalent = Math.max(0, deltas.strain || 0);
-
-	const writeInOf = (val) => `<span class="writein"></span> of <b>${val}</b>`;
-	const deriv = (s) => (s ? ` <span class="muted">${s}</span>` : "");
-	const add = (label, html, derivation = "") => {
-		kv.insertAdjacentHTML(
-			"beforeend",
-			`
-        <div class="kv-item">
-          <span class="line"><b>${label}:</b> ${html}</span><br/>${deriv(derivation)}
-        </div>
-      `
-		);
-	};
-
-	add(
-		"Soak",
-		`<b>${soakTotal}</b>`,
-		`(Brawn ${brawn}${armorSoak ? ` + Armor ${armorSoak}` : ""}${soakTalent ? ` + Talent ${soakTalent}` : ""})`
-	);
-
-	add("Defense", `Ranged ${defR} / Melee ${defM}`);
-
-	// label changes here if droid
-	add(woundsLabel, writeInOf(woundsTotal), `(10 + Brawn ${brawn}${woundTalent ? ` + Talent ${woundTalent}` : ""})`);
-
-	add(
-		"Strain",
-		writeInOf(strainTotal),
-		`(10 + Willpower ${willpower}${strainTalent ? ` + Talent ${strainTalent}` : ""})`
-	);
-
-	sec.appendChild(kv);
 	app.appendChild(sec);
 }
 
