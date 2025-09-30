@@ -45,7 +45,6 @@
 
   /* Paper size & margins (A4). For Letter, change size & wrap width below. */
   @page{ size:A4; margin:var(--page-margin); orientation: portrait; }
-  @page :first{ margin:0mm 5mm 5mm var(--page-margin); }
 
   /* Content width matches printable area (no transform/zoom) */
   .wrap{
@@ -112,12 +111,6 @@
       padding: var(--page-margin);
       overflow: hidden; /* we clip visually; measurement still uses scrollHeight */
     }
-    .card:first-child{
-      margin-top:0;
-    }
-    .card:last-child{
-      margin-bottom:0;
-    }
   }
 
   /* Ensure print is unaffected by screen pagination wrappers */
@@ -137,6 +130,12 @@
     padding: calc(6mm * var(--ui-scale));
     margin: calc(5mm * var(--ui-scale)) 0;
     font-weight: 400;
+  }
+  .card:first-child{
+    margin-top:0;
+  }
+  .card:last-child{
+    margin-bottom:0;
   }
   .card li, .card p, .card .muted {
     text-align: justify;
