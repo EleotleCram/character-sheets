@@ -5,7 +5,7 @@ import { sectionLines } from "./section-lines.js";
 
 const app = document.getElementById("app");
 
-export function hydrateInlineDice(container) {
+export function hydrateInlineDice(container, hydrateImages) {
 	// Replace inline dice placeholders with SVGs
 	container.querySelectorAll(".dice-inline.d12").forEach((n) => {
 		const svg = makeD12();
@@ -17,7 +17,7 @@ export function hydrateInlineDice(container) {
 	});
 	// Immediately hydrate images in the same container (if exposed by main)
 	try {
-		if (window.__hydrateImages) window.__hydrateImages(container);
+		if (typeof hydrateImages === "function") hydrateImages(container);
 	} catch (_) {}
 }
 
@@ -28,7 +28,7 @@ export function renderMarkdownSection(title, el, opts = {}) {
 	const { hasContent, lines } = sectionLines(el, { minLinesIfEmpty: 0 });
 	if (!hasContent && lines.length === 0) {
 		app.appendChild(sec);
-		hydrateInlineDice(sec);
+		hydrateInlineDice(sec, opts.hydrateImages);
 		return;
 	}
 
@@ -110,7 +110,7 @@ export function renderMarkdownSection(title, el, opts = {}) {
 		}
 
 		app.appendChild(sec);
-		hydrateInlineDice(sec);
+		hydrateInlineDice(sec, opts.hydrateImages);
 	}
 
 	// ---------- Mode B: Table ----------
@@ -305,7 +305,7 @@ export function renderMarkdownSection(title, el, opts = {}) {
 		}
 
 		app.appendChild(sec);
-		hydrateInlineDice(sec);
+		hydrateInlineDice(sec, opts.hydrateImages);
 	}
 
 	// ---------- Mode C: Plain markdown ----------
@@ -330,7 +330,7 @@ export function renderMarkdownSection(title, el, opts = {}) {
 		if (items.length) sec.insertAdjacentHTML("beforeend", `<ul>${items.join("")}</ul>`);
 		if (blocks.length) sec.insertAdjacentHTML("beforeend", blocks.join(""));
 		app.appendChild(sec);
-		hydrateInlineDice(sec);
+		hydrateInlineDice(sec, opts.hydrateImages);
 	}
 
 	// ---------- Mode selection ----------

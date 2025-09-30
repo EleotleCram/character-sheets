@@ -254,8 +254,6 @@ function hydrateImages(container, { eager = false } = {}) {
 		ph.replaceWith(makeErrorBox(dim, alt, null));
 	});
 }
-// Expose to other modules (used by render-markdown-section.js)
-window.__hydrateImages = hydrateImages;
 
 const app = document.getElementById("app");
 
@@ -294,7 +292,7 @@ function renderCoverIfAny(headerEl) {
 		sec.appendChild(imgWrap);
 
 		app.appendChild(sec);
-		hydrateInlineDice(sec); // also hydrates images
+		hydrateInlineDice(sec, hydrateImages); // also hydrates images
 	} catch (_) {}
 }
 
@@ -339,43 +337,43 @@ function renderCharacteristics(el) {
 }
 
 function renderGear(el) {
-	renderMarkdownSection("Gear", el, { injectCredits: true });
+	renderMarkdownSection("Gear", el, { injectCredits: true, hydrateImages });
 }
 function renderWeapons(el) {
-	renderMarkdownSection("Weapons", el);
+	renderMarkdownSection("Weapons", el, { hydrateImages });
 }
 function renderSkills(el) {
-	renderMarkdownSection("Skills", el, { modeSkillsTable: true });
+	renderMarkdownSection("Skills", el, { modeSkillsTable: true, hydrateImages });
 }
 function renderCritical(el) {
 	const isDroid = text(document.querySelector("CharacterSheet > Header > Species")).trim().toLowerCase() === "droid";
 	const title = isDroid ? "Critical Defects" : "Critical Injuries";
-	renderMarkdownSection(title, el);
+	renderMarkdownSection(title, el, { hydrateImages });
 }
 function renderExperience(el) {
-	renderMarkdownSection("Experience", el);
+	renderMarkdownSection("Experience", el, { hydrateImages });
 }
 
 function renderAppearance(el) {
-	renderMarkdownSection("Appearance", el);
+	renderMarkdownSection("Appearance", el, { hydrateImages });
 }
 function renderBackstory(el) {
-	renderMarkdownSection("Backstory", el);
+	renderMarkdownSection("Backstory", el, { hydrateImages });
 }
 function renderPersonality(el) {
-	renderMarkdownSection("Personality", el);
+	renderMarkdownSection("Personality", el, { hydrateImages });
 }
 function renderCreed(el) {
-	renderMarkdownSection("Creed", el, { pClass: "creed" });
+	renderMarkdownSection("Creed", el, { pClass: "creed", hydrateImages });
 }
 function renderObligations(el) {
-	renderMarkdownSection("Obligations", el);
+	renderMarkdownSection("Obligations", el, { hydrateImages });
 }
 function renderMotivations(el) {
-	renderMarkdownSection("Motivations", el);
+	renderMarkdownSection("Motivations", el, { hydrateImages });
 }
 function renderNotes(el) {
-	renderMarkdownSection("Notes", el);
+	renderMarkdownSection("Notes", el, { hydrateImages });
 }
 
 // --- DISPATCH BY SOURCE ORDER (factored into a function) -------------------
