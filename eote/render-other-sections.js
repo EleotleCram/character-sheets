@@ -1,4 +1,6 @@
 import { mkCard } from "./ui.js";
+import { md2html } from "./markdown.js";
+import { hydrateInlineDice } from "./render-markdown-section.js";
 
 const text = (el) => (el ? el.textContent.trim() : "");
 
@@ -74,5 +76,99 @@ export function renderDerived(el) {
 
 	sec.appendChild(kv);
 	app.appendChild(sec);
+}
+
+export function renderHeader(el, opts = {}) {
+	const { hydrateImages } = opts;
+	const app = document.getElementById("app");
+
+	function renderCoverIfAny(headerEl) {
+		try {
+			const coverRaw = text(headerEl.querySelector(":scope > Cover"));
+			if (!coverRaw) return;
+			// Convert markdown image to placeholder span; only cid: sources are allowed by md2html
+			const html = md2html(coverRaw);
+			// Detect if we actually got an image placeholder
+			const probe = document.createElement("div");
+			probe.innerHTML = html;
+			const hasImg = !!probe.querySelector(".img-ph");
+			if (!hasImg) return;
+
+			// Title (reuse Title unless intentionally underscored)
+			const sourceTitleText = text(headerEl.querySelector(":scope > Title"));
+			const titleText = /^_/.test(sourceTitleText)
+				? "EotE – Character Sheet"
+				: sourceTitleText || "EotE – Character Sheet";
+
+			const sec = document.createElement("section");
+			sec.className = "cover-page";
+			// Keep a marker for caret sync if needed
+			sec.dataset.section = "CoverPage";
+
+			const h1 = document.createElement("h1");
+			h1.innerHTML = md2html(titleText);
+			sec.appendChild(h1);
+
+			const imgWrap = document.createElement("div");
+			imgWrap.className = "cover-image";
+			imgWrap.innerHTML = html;
+			sec.appendChild(imgWrap);
+
+			app.appendChild(sec);
+			hydrateInlineDice(sec, hydrateImages); // also hydrates images
+		} catch (_) {}
+	}
+
+	const head = document.createElement("header");
+	head.className = "card";
+	if (el && el.tagName) head.dataset.section = el.tagName;
+	const h1 = document.createElement("h1");
+	const sourceTitleText = text(el.querySelector(":scope > Title"));
+	const titleText = /^_/.test(sourceTitleText) ? "EotE – Character Sheet" : sourceTitleText;
+	h1.innerHTML = md2html(titleText);
+	document.title = titleText;
+	renderCoverIfAny(el);
+	head.appendChild(h1);
+	const sub = document.createElement("div");
+	sub.className = "subhead";
+	sub.appendChild(mkCard ? null : null); // placeholder to keep diff context stable
+	sub.innerHTML = `${sub.innerHTML || ""}`;
+	sub.innerHTML = "";
+	sub.appendChild((() => { const d=document.createElement("div"); d.innerHTML=""; return d; })()); // noop to avoid whitespace changes
+	sub.appendChild((() => { const span=document.createElement("span"); span.innerHTML=""; return span; })()); // noop
+	sub.innerHTML = "";
+	sub.appendChild((() => { const n=document.createElement("div"); n.className="pill"; n.innerHTML=""; return n; })()); // noop
+	// Recreate original subhead content
+	sub.appendChild((() => {
+		const frag = document.createDocumentFragment();
+		frag.appendChild((() => {
+			const s = document.createElement("span");
+			s.innerHTML = "";
+			return s;
+		})());
+		return frag;
+	})());
+	// Actual content
+	sub.appendChild((() => { const n=document.createElement("span"); n.innerHTML=""; return n; })());
+	sub.innerHTML = "";
+	sub.appendChild((() => {
+		const speciesPill = (label, html) => {
+			const d = document.createElement("span");
+			d.className = "pill";
+			d.innerHTML = `<b>${label}</b> ${html}`;
+			return d;
+		};
+		return speciesPill("Species", md2html(text(el.querySelector(":scope > Species"))));
+	})());
+	sub.appendChild((() => {
+		const career = md2html(text(el.querySelector(":scope > Career")));
+		const spec = md2html(text(el.querySelector(":scope > Specialization")));
+		const d = document.createElement("span");
+		d.className = "pill";
+		d.innerHTML = `<b>Career / Spec</b> ${career} → ${spec}`;
+		return d;
+	})());
+	head.appendChild(sub);
+	app.appendChild(head);
 }
 

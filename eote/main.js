@@ -1,7 +1,7 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
 import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
-import { renderDerived } from "./render-other-sections.js";
+import { renderDerived, renderHeader } from "./render-other-sections.js";
 import { renderMarkdownSection, hydrateInlineDice } from "./render-markdown-section.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import { ensureTalentDeltas } from "./derived-deltas.js";
@@ -259,68 +259,6 @@ const app = document.getElementById("app");
 
 // --- RENDERERS -------------------------------------------------------------
 
-function renderCoverIfAny(headerEl) {
-	try {
-		const coverRaw = text(headerEl.querySelector(":scope > Cover"));
-		if (!coverRaw) return;
-		// Convert markdown image to placeholder span; only cid: sources are allowed by md2html
-		const html = md2html(coverRaw);
-		// Detect if we actually got an image placeholder
-		const probe = document.createElement("div");
-		probe.innerHTML = html;
-		const hasImg = !!probe.querySelector(".img-ph");
-		if (!hasImg) return;
-
-		// Title (reuse Title unless intentionally underscored)
-		const sourceTitleText = text(headerEl.querySelector(":scope > Title"));
-		const titleText = /^_/.test(sourceTitleText)
-			? "EotE – Character Sheet"
-			: sourceTitleText || "EotE – Character Sheet";
-
-		const sec = document.createElement("section");
-		sec.className = "cover-page";
-		// Keep a marker for caret sync if needed
-		sec.dataset.section = "CoverPage";
-
-		const h1 = document.createElement("h1");
-		h1.innerHTML = md2html(titleText);
-		sec.appendChild(h1);
-
-		const imgWrap = document.createElement("div");
-		imgWrap.className = "cover-image";
-		imgWrap.innerHTML = html;
-		sec.appendChild(imgWrap);
-
-		app.appendChild(sec);
-		hydrateInlineDice(sec, hydrateImages); // also hydrates images
-	} catch (_) {}
-}
-
-function renderHeader(el) {
-	const head = document.createElement("header");
-	head.className = "card";
-	if (el && el.tagName) head.dataset.section = el.tagName;
-	const h1 = document.createElement("h1");
-	const sourceTitleText = text(el.querySelector(":scope > Title"));
-	const titleText = /^_/.test(sourceTitleText) ? "EotE – Character Sheet" : sourceTitleText;
-	h1.innerHTML = md2html(titleText);
-	document.title = titleText;
-	// If there's a Cover: image, render a dedicated cover page BEFORE the header card
-	try {
-		renderCoverIfAny(el);
-	} catch (_) {}
-
-	head.appendChild(h1);
-	const sub = document.createElement("div");
-	sub.className = "subhead";
-	sub.appendChild(pill("Species", md2html(text(el.querySelector(":scope > Species")))));
-	const career = md2html(text(el.querySelector(":scope > Career")));
-	const spec = md2html(text(el.querySelector(":scope > Specialization")));
-	sub.appendChild(pill("Career / Spec", `${career} → ${spec}`));
-	head.appendChild(sub);
-	app.appendChild(head);
-}
-
 function renderCharacteristics(el) {
 	const sec = mkCard("Characteristics", el);
 	const grid = document.createElement("div");
@@ -383,7 +321,7 @@ function renderFromRoot(root) {
 
 	// Render in the exact source order
 	const renderers = {
-		HEADER: renderHeader,
+		HEADER: (el) => renderHeader(el, { hydrateImages }),
 		CHARACTERISTICS: renderCharacteristics,
 		DERIVED: renderDerived,
 		SKILLS: renderSkills,
