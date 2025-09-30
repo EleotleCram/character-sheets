@@ -1,6 +1,6 @@
 import { mkCard, pill } from "./ui.js";
 import { md2html } from "./markdown.js";
-import { hydrateInlineDice } from "./render-markdown-section.js";
+import { hydrateInlineDice, renderMarkdownSection } from "./render-markdown-section.js";
 
 const text = (el) => (el ? el.textContent.trim() : "");
 const app = document.getElementById("app");
@@ -150,5 +150,57 @@ export function renderHeader(el, opts = {}) {
 	sub.appendChild(pill("Career / Spec", `${career} → ${spec}`));
 	head.appendChild(sub);
 	app.appendChild(head);
+}
+
+// --- Thin wrappers over renderMarkdownSection (kept together here) ---------
+export function renderGear(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Gear", el, { injectCredits: true, hydrateImages });
+}
+export function renderWeapons(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Weapons", el, { hydrateImages });
+}
+export function renderSkills(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Skills", el, { modeSkillsTable: true, hydrateImages });
+}
+export function renderCritical(el, opts = {}) {
+	const { hydrateImages } = opts;
+	const isDroid = text(document.querySelector("CharacterSheet > Header > Species")).trim().toLowerCase() === "droid";
+	const title = isDroid ? "Critical Defects" : "Critical Injuries";
+	renderMarkdownSection(title, el, { hydrateImages });
+}
+export function renderExperience(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Experience", el, { hydrateImages });
+}
+export function renderAppearance(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Appearance", el, { hydrateImages });
+}
+export function renderBackstory(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Backstory", el, { hydrateImages });
+}
+export function renderPersonality(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Personality", el, { hydrateImages });
+}
+export function renderCreed(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Creed", el, { pClass: "creed", hydrateImages });
+}
+export function renderObligations(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Obligations", el, { hydrateImages });
+}
+export function renderMotivations(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Motivations", el, { hydrateImages });
+}
+export function renderNotes(el, opts = {}) {
+	const { hydrateImages } = opts;
+	renderMarkdownSection("Notes", el, { hydrateImages });
 }
 

@@ -1,7 +1,8 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
 import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
-import { renderDerived, renderHeader, renderCharacteristics } from "./render-other-sections.js";
+import { renderDerived, renderHeader, renderCharacteristics,
+	renderGear, renderWeapons, renderSkills, renderCritical, renderExperience, renderAppearance, renderBackstory, renderPersonality, renderCreed, renderObligations, renderMotivations, renderNotes } from "./render-other-sections.js";
 import { renderMarkdownSection, hydrateInlineDice } from "./render-markdown-section.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import {
@@ -38,46 +39,6 @@ function rawText(el) {
 const app = document.getElementById("app");
 
 // --- RENDERERS -------------------------------------------------------------
-
-function renderGear(el) {
-	renderMarkdownSection("Gear", el, { injectCredits: true, hydrateImages });
-}
-function renderWeapons(el) {
-	renderMarkdownSection("Weapons", el, { hydrateImages });
-}
-function renderSkills(el) {
-	renderMarkdownSection("Skills", el, { modeSkillsTable: true, hydrateImages });
-}
-function renderCritical(el) {
-	const isDroid = text(document.querySelector("CharacterSheet > Header > Species")).trim().toLowerCase() === "droid";
-	const title = isDroid ? "Critical Defects" : "Critical Injuries";
-	renderMarkdownSection(title, el, { hydrateImages });
-}
-function renderExperience(el) {
-	renderMarkdownSection("Experience", el, { hydrateImages });
-}
-
-function renderAppearance(el) {
-	renderMarkdownSection("Appearance", el, { hydrateImages });
-}
-function renderBackstory(el) {
-	renderMarkdownSection("Backstory", el, { hydrateImages });
-}
-function renderPersonality(el) {
-	renderMarkdownSection("Personality", el, { hydrateImages });
-}
-function renderCreed(el) {
-	renderMarkdownSection("Creed", el, { pClass: "creed", hydrateImages });
-}
-function renderObligations(el) {
-	renderMarkdownSection("Obligations", el, { hydrateImages });
-}
-function renderMotivations(el) {
-	renderMarkdownSection("Motivations", el, { hydrateImages });
-}
-function renderNotes(el) {
-	renderMarkdownSection("Notes", el, { hydrateImages });
-}
 
 // --- DISPATCH BY SOURCE ORDER (factored into a function) -------------------
 function renderFromRoot(root) {
