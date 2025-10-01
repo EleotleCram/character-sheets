@@ -17,7 +17,7 @@ import {
 import { ensureTalentDeltas } from "./derived-deltas.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
-import { initImagesTab, initImagesPanel } from "./images-tab.js";
+import { initImagesTab } from "./images-tab.js";
 
 // (pruned unused helpers)
 
@@ -326,7 +326,7 @@ function isHelpVisible() {
 	return helpPane && getComputedStyle(helpPane).display !== "none";
 }
 
-const imagesApi = initImagesPanel({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp });
+const imagesApi = initImagesTab({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp });
 
 tab.addEventListener("click", () => {
 	if (panel.classList.contains("open") && ta && getComputedStyle(ta).display !== "none") {

@@ -7,10 +7,7 @@ import {
 import { readCidMapText, writeCidMapText, domToHashText } from "./custom-syntax.js";
 import { updateHashFromEditor } from "./url-hash.js";
 
-// New canonical API name; keep legacy export for a short transition.
-export const initImagesTab = initImagesPanel;
-
-export function initImagesPanel({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp }) {
+export function initImagesTab({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp }) {
   // Global pane handle preserved for CSS/show logic
   window.__imagesPane = window.__imagesPane || null;
 
