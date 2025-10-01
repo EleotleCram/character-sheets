@@ -1,47 +1,25 @@
 import { simulatePagination } from "./pagination.js";
-import { makeD12, makeD8, diceFromText } from "./dice.js";
 import {
-	caseOfSection,
 	xmlToCustomMarkdown,
 	customMarkdownToXml,
 	patchDomFromEditorBody,
-	ensureCidMap,
 	readCidMapText,
 	applyHashPayloadToDom,
 	domToHashText
 } from "./custom-syntax.js";
 import { renderDerived, renderHeader, renderCharacteristics,
 	renderGear, renderWeapons, renderSkills, renderCritical, renderExperience, renderAppearance, renderBackstory, renderPersonality, renderCreed, renderObligations, renderMotivations, renderNotes } from "./render-other-sections.js";
-import { renderMarkdownSection, hydrateInlineDice } from "./render-markdown-section.js";
 import { renderAllSkillsNarrow } from "./inlay.js";
 import {
 	hydrateImages,
 	preloadCidmapFromText
 } from "./images-core.js";
 import { ensureTalentDeltas } from "./derived-deltas.js";
-import { md2html } from "./markdown.js";
-import {
-	toBase64UrlUtf8, fromBase64UrlUtf8, bytesToBase64Url, base64UrlToBytes, compressionAvailable, deflateToBase64Url, inflateFromBase64Url
-} from "./hash.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
-import { pill, mkCard } from "./ui.js";
-import { sectionLines } from "./section-lines.js";
-import { __decodeCurrentHash, updateHashFromEditor, tryLoadFromHashIntoEditor } from "./url-hash.js";
+import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
 import { initImagesPanel } from "./images-panel.js";
 
-const $ = (sel) => document.querySelector(sel);
-const text = (el) => (el ? el.textContent.trim() : "");
-
-// helper to safely parse ints
-const num = (s, d = 0) => {
-	const n = parseInt((s ?? "").toString().trim(), 10);
-	return Number.isFinite(n) ? n : d;
-};
-
-// Preserve newlines — don't trim!
-function rawText(el) {
-	return el ? el.textContent.replace(/\r/g, "") : "";
-}
+// (pruned unused helpers)
 
 const app = document.getElementById("app");
 
@@ -120,7 +98,6 @@ function renderFromRoot(root) {
 
 // ===== Initial boot: capture source → render once =====
 const sourceRoot = document.querySelector("CharacterSheet");
-const initialInner = sourceRoot ? sourceRoot.innerHTML : "";
 if (sourceRoot) ensureTalentDeltas(sourceRoot);
 // Prepare blob URL lifecycle (first render)
 window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
@@ -240,33 +217,13 @@ setEditorCaretToStart();
 
 // ---- One-frame px snap → animate to vw; reverse on close ----
 const PANEL_SHIFT_VW = 52.25;
-let onWrapTransitionEnd = null;
 
-function uiZoom() {
-	const raw = getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom").trim();
-	const n = parseFloat(raw);
-	return Number.isFinite(n) && n > 0 ? n : 1;
-}
-function visualRightGapPx() {
-	const r = wrap.getBoundingClientRect();
-	return Math.max(0, Math.round(window.innerWidth - r.right));
-}
 function snapshotAutoRightMarginPx() {
 	const m = getComputedStyle(wrap).marginRight; // often returns used px even when 'auto'
 	return parseFloat(m) || 0;
 }
 function nextFrame(fn) {
 	requestAnimationFrame(fn);
-}
-function waitForWrapTransition(done) {
-	if (onWrapTransitionEnd) wrap.removeEventListener("transitionend", onWrapTransitionEnd);
-	onWrapTransitionEnd = (e) => {
-		if (e.propertyName !== "margin-right") return;
-		wrap.removeEventListener("transitionend", onWrapTransitionEnd);
-		onWrapTransitionEnd = null;
-		done && done();
-	};
-	wrap.addEventListener("transitionend", onWrapTransitionEnd);
 }
 
 // Mark which side tab is active (bold text)
