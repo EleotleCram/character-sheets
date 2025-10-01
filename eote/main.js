@@ -53,6 +53,23 @@ const app = document.getElementById("app");
 // --- DISPATCH BY SOURCE ORDER (factored into a function) -------------------
 function renderFromRoot(root) {
 	// Clear previous render
+	// Build a pool of already-hydrated images keyed by CID so hydration can reuse nodes.
+	try {
+		const pool = new Map();
+		(app.querySelectorAll('img[data-cid]') || []).forEach((img) => {
+			try {
+				const hex = (img.getAttribute("data-cid") || "").toLowerCase();
+				if (hex && !pool.has(hex)) {
+					// Detach from DOM but keep the same element for reuse.
+					if (img.parentElement) img.parentElement.removeChild(img);
+					pool.set(hex, img);
+				}
+			} catch (_) {}
+		});
+		window.__imgPool = pool;
+	} catch (_) {
+		window.__imgPool = null;
+	}
 	app.innerHTML = "";
 
 	// Render in the exact source order
@@ -98,6 +115,10 @@ function renderFromRoot(root) {
 			window.__oldCidUrlMapForCleanup = null;
 		}
 	}
+	// Clear the image pool after this render pass; any unused entries will be GC'd.
+	try {
+		window.__imgPool = null;
+	} catch (_) {}
 }
 
 // ===== Initial boot: capture source → render once =====

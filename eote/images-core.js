@@ -315,6 +315,25 @@ export function hydrateImages(container, { eager = false } = {}) {
 		if (mCid) {
 			const hex = mCid[1].toLowerCase();
 			(async () => {
+				// Idempotent hydration: if a matching image node exists in the pool, reuse it.
+				try {
+					const pool = window.__imgPool instanceof Map ? window.__imgPool : null;
+					if (pool && pool.has(hex)) {
+						const pooled = pool.get(hex);
+						// Ensure pooled node still has a valid src; if not, fall back to fresh resolve.
+						if (pooled && pooled.tagName === "IMG" && pooled.src) {
+							pooled.alt = alt;
+							pooled.decoding = "async";
+							pooled.loading = eager ? "eager" : "lazy";
+							pooled.referrerPolicy = "no-referrer";
+							setImgBoxStyles(pooled, dim, fit);
+							pooled.setAttribute("data-cid", hex);
+							ph.replaceWith(pooled);
+							pool.delete(hex);
+							return;
+						}
+					}
+				} catch (_) {}
 				const url = await resolveCid(hex);
 				if (!url) {
 					ph.replaceWith(makeMissingCidBox(dim, hex));
@@ -326,6 +345,7 @@ export function hydrateImages(container, { eager = false } = {}) {
 				img.loading = eager ? "eager" : "lazy";
 				img.referrerPolicy = "no-referrer";
 				setImgBoxStyles(img, dim, fit);
+				img.setAttribute("data-cid", hex);
 				img.addEventListener("error", () => {
 					img.replaceWith(makeErrorBox(dim, alt, null));
 				});
