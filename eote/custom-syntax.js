@@ -1,4 +1,4 @@
-// ===== Custom Syntax (XML ↔︎ fenced `markdown`) ============================
+// ===== Custom Syntax (XML ↔︎ fenced `markdown`) + DOM/hash helpers =========
 // FORMAT SUMMARY (as specified, without fencing)
 // 1) Section headers: <Tag> → "# Tag" ; "<Weapons notitle>" → "# _Weapons"
 // 2) Field/value:     <Species>Droid</Species> → "Species: Droid"
@@ -63,13 +63,61 @@ function xmlEscape(s) {
 	);
 }
 
+// ----- DOM helpers for <CidMap> / <Meta> (verbatim) ------------------------
+export function ensureCidMap(rootEl) {
+	if (!rootEl) return null;
+	let el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "CIDMAP");
+	if (!el) {
+		el = document.createElement("CidMap");
+		rootEl.appendChild(el);
+	}
+	return el;
+}
+export function ensureMeta(rootEl) {
+	if (!rootEl) return null;
+	let el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "META");
+	if (!el) {
+		el = document.createElement("Meta");
+		rootEl.appendChild(el);
+	}
+	return el;
+}
+export function readCidMapText(rootEl) {
+	try {
+		const el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "CIDMAP");
+		return el ? (el.textContent || "").replace(/\r/g, "") : "";
+	} catch (_) {
+		return "";
+	}
+}
+export function writeCidMapText(rootEl, text) {
+	const el = ensureCidMap(rootEl);
+	if (!el) return;
+	// verbatim write
+	el.textContent = String(text || "").replace(/\r/g, "");
+}
+export function readMetaText(rootEl) {
+	try {
+		const el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "META");
+		return el ? (el.textContent || "").replace(/\r/g, "") : "";
+	} catch (_) {
+		return "";
+	}
+}
+export function writeMetaText(rootEl, text) {
+	const el = ensureMeta(rootEl);
+	if (!el) return;
+	el.textContent = String(text || "").replace(/\r/g, "");
+}
+
 // Turn a <CharacterSheet> element into fenced custom markdown per rules.
 export function xmlToCustomMarkdown(rootEl) {
 	if (!rootEl) return "";
 	const out = [];
         [...rootEl.children].forEach((secEl) => {
-                // Never expose Meta in the editor
-                if (secEl.tagName.toUpperCase() === "META") return;
+                // Never expose Meta or CidMap in the editor
+                const tU = secEl.tagName.toUpperCase();
+                if (tU === "META" || tU === "CIDMAP") return;
 		const tagU = secEl.tagName.toUpperCase();
 		const tagCase = caseOfSection(tagU);
 		const notitle = secEl.hasAttribute("notitle");
@@ -143,7 +191,7 @@ export function customMarkdownToXml(fencedText) {
 
 	const sections = [];
 	let current = null;
-        let ignore = false; // ignore sections like _CidMap / Meta
+        let ignore = false; // ignore sections like _CidMap / _Meta
 	function pushCurrent() {
                 if (!current) return;
                 if (ignore) {
@@ -257,4 +305,252 @@ export function customMarkdownToXml(fencedText) {
 	}
 	pushCurrent();
 	return sections.join("\n\n");
+}
+
+// ----- Hash payload ⇄ DOM (centralized) -----------------------------------
+function splitHashPayload(fullText) {
+	const src = String(fullText || "").replace(/\r/g, "");
+	const lines = src.split("\n");
+	let bodyLines = [];
+	let cidLines = null;
+	let metaLines = null;
+	let cur = [];
+	let mode = "body";
+	function flush() {
+		if (mode === "body") bodyLines = cur.slice();
+		if (mode === "cid") cidLines = cur.slice();
+		if (mode === "meta") metaLines = cur.slice();
+		cur = [];
+	}
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
+		if (h) {
+			const nameU = (h[2] || "").toUpperCase();
+			if (nameU === "CIDMAP") {
+				flush();
+				mode = "cid";
+				continue;
+			}
+			if (nameU === "META") {
+				flush();
+				mode = "meta";
+				continue;
+			}
+		}
+		cur.push(line);
+	}
+	flush();
+	// Trim trailing blank lines in blocks (verbatim content otherwise)
+	function trimTrailingEmpty(arr) {
+		if (!arr) return arr;
+		let a = arr.slice();
+		while (a.length && a[a.length - 1].trim() === "") a.pop();
+		return a;
+	}
+	return {
+		body: (bodyLines || []).join("\n").replace(/\n+$/, ""),
+		cidmap: ((trimTrailingEmpty(cidLines) || []).join("\n")),
+		meta: ((trimTrailingEmpty(metaLines) || []).join("\n")),
+	};
+}
+
+function replaceContentSections(rootEl, newInnerXml) {
+	// Remove all children except <CidMap> and <Meta>, then append parsed content
+	const keep = [];
+	for (const c of Array.from(rootEl.children)) {
+		const t = c.tagName.toUpperCase();
+		if (t === "CIDMAP" || t === "META") {
+			keep.push(c);
+		}
+	}
+	// Clear all
+	while (rootEl.firstChild) rootEl.removeChild(rootEl.firstChild);
+	// Append parsed content
+	const tmp = document.createElement("div");
+	tmp.innerHTML = String(newInnerXml || "");
+	for (const n of Array.from(tmp.childNodes)) {
+		if (n.nodeType === 1 /* element */) rootEl.appendChild(n);
+	}
+	// Re-append kept nodes at the end
+	for (const k of keep) rootEl.appendChild(k);
+}
+
+// Apply a full hash payload (editor body + optional _CidMap + optional _Meta) into DOM.
+export function applyHashPayloadToDom(rootEl, fullText) {
+	if (!rootEl) return;
+	const { body, cidmap, meta } = splitHashPayload(fullText);
+	// 1) Convert editor body → XML and replace content sections
+	const inner = customMarkdownToXml(body);
+	replaceContentSections(rootEl, inner);
+	// 2) CidMap verbatim (preserve if missing in hash)
+	if (cidmap != null && cidmap !== "") {
+		writeCidMapText(rootEl, cidmap);
+	}
+	// 3) Meta verbatim (preserve if missing in hash)
+	if (meta != null && meta !== "") {
+		writeMetaText(rootEl, meta);
+	}
+}
+
+// Build legacy hash text from DOM.
+export function domToHashText(rootEl) {
+	if (!rootEl) return "";
+	const body = xmlToCustomMarkdown(rootEl);
+	let out = body.replace(/\n+$/, "\n");
+	const cid = readCidMapText(rootEl).replace(/\n+$/, "");
+	if (cid && cid.trim() !== "") {
+		out += (out.endsWith("\n") ? "" : "\n") + `# _CidMap\n${cid}\n`;
+	}
+	const meta = readMetaText(rootEl).replace(/\n+$/, "");
+	if (meta && meta.trim() !== "") {
+		out += (out.endsWith("\n") ? "" : "\n") + `# _Meta\n${meta}\n`;
+	}
+	return out;
+}
+
+// ----- Minimal DOM patcher (editor body → in-place DOM updates) -----------
+function isSpecialTagU(tagU) {
+	return tagU === "CIDMAP" || tagU === "META";
+}
+function kvSectionByTagU(tagU) {
+	return KV_SECTIONS.has(tagU);
+}
+function findSectionByTag(rootEl, tagU) {
+	const kids = Array.from(rootEl.children);
+	for (const el of kids) {
+		const tU = el.tagName.toUpperCase();
+		if (isSpecialTagU(tU)) continue;
+		if (tU === tagU) return el;
+	}
+	return null;
+}
+function childrenSectionsNoSpecial(container) {
+	return Array.from(container.children).filter(
+		(el) => !isSpecialTagU(el.tagName.toUpperCase())
+	);
+}
+function sameText(a, b) {
+	return String(a ?? "") === String(b ?? "");
+}
+function setAttrNotitle(el, on) {
+	if (on) {
+		if (!el.hasAttribute("notitle")) el.setAttribute("notitle", "");
+	} else {
+		if (el.hasAttribute("notitle")) el.removeAttribute("notitle");
+	}
+}
+function updateKvSection(oldEl, newEl, secU) {
+	// Build maps by TAG for children (direct element children only)
+	const oldMap = new Map();
+	Array.from(oldEl.children).forEach((c) => oldMap.set(c.tagName.toUpperCase(), c));
+	const newKids = Array.from(newEl.children);
+	const seen = new Set();
+	// Update/create in new order
+	for (const nk of newKids) {
+		const kU = nk.tagName.toUpperCase();
+		seen.add(kU);
+		const ok = oldMap.get(kU);
+		if (ok) {
+			// Update text only if changed
+			const oldT = ok.textContent;
+			const newT = nk.textContent;
+			if (!sameText(oldT, newT)) ok.textContent = newT;
+		} else {
+			// Create new child
+			const created = document.createElement(nk.tagName);
+			created.textContent = nk.textContent || "";
+			oldEl.appendChild(created);
+		}
+	}
+	// Remove any stale keys not present in new
+	for (const [kU, ok] of oldMap.entries()) {
+		if (!seen.has(kU)) {
+			oldEl.removeChild(ok);
+		}
+	}
+}
+function updateFreeformSection(oldEl, newEl) {
+	// Freeform sections keep only textContent (verbatim)
+	const oldT = (oldEl.textContent || "").replace(/\r/g, "");
+	const newT = (newEl.textContent || "").replace(/\r/g, "");
+	if (!sameText(oldT, newT)) {
+		oldEl.textContent = newT;
+	}
+}
+function detachSpecial(rootEl) {
+	let cid = null, meta = null;
+	for (const c of Array.from(rootEl.children)) {
+		const tU = c.tagName.toUpperCase();
+		if (tU === "CIDMAP") cid = c;
+		if (tU === "META") meta = c;
+	}
+	return { cid, meta };
+}
+function clearNonSpecial(rootEl) {
+	for (const c of Array.from(rootEl.children)) {
+		const tU = c.tagName.toUpperCase();
+		if (isSpecialTagU(tU)) continue;
+		rootEl.removeChild(c);
+	}
+}
+
+// Patch only content sections in-place (preserves <CidMap>/<Meta> and their text).
+export function patchDomFromEditorBody(rootEl, editorBodyText) {
+	if (!rootEl) return;
+	// Parse new editor body into XML fragment
+	const inner = customMarkdownToXml(String(editorBodyText || ""));
+	const tmp = document.createElement("div");
+	tmp.innerHTML = inner;
+	// Build desired new order (ignore any accidental special tags in parsed tree)
+	const desired = childrenSectionsNoSpecial(tmp);
+	// Reconcile per-section
+	const reordered = [];
+	for (const newSec of desired) {
+		const secU = newSec.tagName.toUpperCase();
+		const existing = findSectionByTag(rootEl, secU);
+		let target = existing;
+		if (!target) {
+			target = document.createElement(newSec.tagName);
+		}
+		// notitle attr
+		setAttrNotitle(target, newSec.hasAttribute("notitle"));
+		// KV vs freeform
+		if (kvSectionByTagU(secU)) {
+			updateKvSection(target, newSec, secU);
+		} else {
+			updateFreeformSection(target, newSec);
+		}
+		reordered.push(target);
+	}
+	// Remove any old sections not present anymore
+	const keepSet = new Set(reordered);
+	for (const old of childrenSectionsNoSpecial(rootEl)) {
+		if (!keepSet.has(old)) {
+			rootEl.removeChild(old);
+		}
+	}
+	// Re-append in desired order just if ordering differs
+	const { cid, meta } = detachSpecial(rootEl);
+	// If order already matches, skip churn
+	let orderDiffers = false;
+	{
+		const current = childrenSectionsNoSpecial(rootEl);
+		if (current.length !== reordered.length) {
+			orderDiffers = true;
+		} else {
+			for (let i = 0; i < current.length; i++) {
+				if (current[i] !== reordered[i]) {
+					orderDiffers = true;
+					break;
+				}
+			}
+		}
+	}
+	if (orderDiffers) {
+		clearNonSpecial(rootEl);
+		for (const el of reordered) rootEl.appendChild(el);
+		if (cid) rootEl.appendChild(cid);
+		if (meta) rootEl.appendChild(meta);
+	}
 }
