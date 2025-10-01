@@ -17,7 +17,7 @@ import {
 import { ensureTalentDeltas } from "./derived-deltas.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
-import { initImagesPanel } from "./images-panel.js";
+import { initImagesTab } from "./images-tab.js";
 
 // (pruned unused helpers)
 
@@ -174,7 +174,7 @@ function doRenderFromEditor() {
 
 // ===== Editor wiring =====
 const tab = document.getElementById("editorTab");
-const panel = document.getElementById("editorPanel");
+const panel = document.getElementById("sidePanel");
 window.__wantsSync = false; // navigation-intent flag (true only for non-edit navigation)
 const wrap = document.querySelector(".wrap");
 const newBtn = document.getElementById("newTab");
@@ -304,7 +304,7 @@ function closePanel() {
 	panel.addEventListener("transitionend", onPanelEnd);
 }
 
-// Toggle which pane is visible in the editor panel
+// Toggle which pane is visible in the side panel
 function showEditor() {
 	if (helpPane) helpPane.style.display = "none";
 	if (window.__imagesPane) window.__imagesPane.style.display = "none";
@@ -326,7 +326,7 @@ function isHelpVisible() {
 	return helpPane && getComputedStyle(helpPane).display !== "none";
 }
 
-const imagesApi = initImagesPanel({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp });
+const imagesApi = initImagesTab({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp });
 
 tab.addEventListener("click", () => {
 	if (panel.classList.contains("open") && ta && getComputedStyle(ta).display !== "none") {

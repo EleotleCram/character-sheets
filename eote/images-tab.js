@@ -7,7 +7,7 @@ import {
 import { readCidMapText, writeCidMapText, domToHashText } from "./custom-syntax.js";
 import { updateHashFromEditor } from "./url-hash.js";
 
-export function initImagesPanel({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp }) {
+export function initImagesTab({ panel, helpPane, ta, sourceRoot, openPanel, closePanel, markActive, showHelp }) {
   // Global pane handle preserved for CSS/show logic
   window.__imagesPane = window.__imagesPane || null;
 

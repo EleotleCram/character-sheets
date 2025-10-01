@@ -15,8 +15,8 @@
 <link href="https://db.onlinewebfonts.com/c/061b39e95e1a0bd25e8d294af8596b2a?family=Font+Awesome+5+Free+Regular" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="cover.css">
-<link rel="stylesheet" href="editor.css">
-<link rel="stylesheet" href="images.css">
+<link rel="stylesheet" href="side-panel.css">
+<link rel="stylesheet" href="images-tab.css">
 </head>
 <body>
 
@@ -156,14 +156,14 @@
 <!-- Render target -->
 <div class="wrap" id="app"></div>
 
-<!-- Editor UI -->
-<div class="editor-panel" id="editorPanel" aria-hidden="true">
-  <div class="editor-tab" id="editorTab"><span>Edit</span></div>
-  <div class="editor-tab" id="newTab"><span>New</span></div>
-  <div class="editor-tab" id="imagesTab"><span>Images</span></div>
+<!-- Side panel UI -->
+<div class="side-panel" id="sidePanel" aria-hidden="true">
+  <div class="side-tab" id="editorTab"><span>Edit</span></div>
+  <div class="side-tab" id="newTab"><span>New</span></div>
+  <div class="side-tab" id="imagesTab"><span>Images</span></div>
   <textarea id="editorText" spellcheck="false" wrap="soft"></textarea>
-  <div class="editor-tab" id="helpTab"><span>Help</span></div>
-  <div class="editor-tab" id="printTab"><span>Print</span></div>
+  <div class="side-tab" id="helpTab"><span>Help</span></div>
+  <div class="side-tab" id="printTab"><span>Print</span></div>
   <div id="helpContent" class="help-pane" aria-label="Help">
     <h2>Edge of the Empire Character Sheet – Help</h2>
     <p>This is a printable character sheet with a built-in editor. Click <b>Edit</b> to change the content; the page updates live. Click <b>Help</b> to come back here.</p>
