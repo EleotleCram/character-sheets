@@ -17,7 +17,7 @@ import {
 import { ensureTalentDeltas } from "./derived-deltas.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
-import { initImagesPanel } from "./images-tab.js";
+import { initImagesTab, initImagesPanel } from "./images-tab.js";
 
 // (pruned unused helpers)
 
