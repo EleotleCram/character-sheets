@@ -211,7 +211,16 @@ export async function fetchBlobViaLink(url) {
 // ----- CID linking helpers -----
 function findOrigLinkForCid(hex) {
 	try {
-		const src = String((document.getElementById("editorText") || {}).value || "");
+		// Prefer DOM <CidMap> (verbatim), fallback to editor text for legacy
+		let src = "";
+		try {
+			const cidEl = document.querySelector("CharacterSheet CidMap");
+			if (cidEl) src = (cidEl.textContent || "");
+		} catch (_) {}
+		if (!src) {
+			const ta = document.getElementById("editorText");
+			if (ta) src = String(ta.value || "");
+		}
 		const re = new RegExp(`^\\s*cid:sha256-${hex}\\s*:(https:\\/\\/[^\\s]+)\\s*$`, "gmi");
 		let m;
 		let url = null;

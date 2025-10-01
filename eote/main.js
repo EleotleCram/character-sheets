@@ -1,6 +1,14 @@
 import { simulatePagination } from "./pagination.js";
 import { makeD12, makeD8, diceFromText } from "./dice.js";
-import { caseOfSection, xmlToCustomMarkdown, customMarkdownToXml } from "./custom-syntax.js";
+import {
+	caseOfSection,
+	xmlToCustomMarkdown,
+	customMarkdownToXml,
+	ensureCidMap,
+	readCidMapText,
+	applyHashPayloadToDom,
+	domToHashText
+} from "./custom-syntax.js";
 import { renderDerived, renderHeader, renderCharacteristics,
 	renderGear, renderWeapons, renderSkills, renderCritical, renderExperience, renderAppearance, renderBackstory, renderPersonality, renderCreed, renderObligations, renderMotivations, renderNotes } from "./render-other-sections.js";
 import { renderMarkdownSection, hydrateInlineDice } from "./render-markdown-section.js";
@@ -35,83 +43,6 @@ const num = (s, d = 0) => {
 // Preserve newlines — don't trim!
 function rawText(el) {
 	return el ? el.textContent.replace(/\r/g, "") : "";
-}
-
-// ===== Hidden Meta (kept out of the editor) ================================
-// In-memory CidMap; never shown in the editor. Serialized into the hash string.
-window.__metaCidMap = window.__metaCidMap || []; // [{hex, url}]
-
-function parseCidMapEntries(textBlob) {
-	const out = [];
-	try {
-		const re = /^\s*cid:sha256-([0-9a-f]{64})\s*:(https:\/\/\S+)\s*$/gim;
-		let m;
-		while ((m = re.exec(String(textBlob || "")))) {
-			const hex = (m[1] || "").toLowerCase();
-			const url = m[2] || "";
-			if (hex && url) out.push({ hex, url });
-		}
-	} catch (_) {}
-	// dedupe by hex
-	const seen = new Set();
-	return out.filter((e) => e.hex && !seen.has(e.hex) && seen.add(e.hex));
-}
-function stripNonEditorSections(text) {
-	try {
-		const lines = String(text || "").replace(/\r/g, "").split("\n");
-		const out = [];
-		let skipping = false;
-		for (let i = 0; i < lines.length; i++) {
-			const line = lines[i];
-			const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
-			if (h) {
-				const nameU = (h[2] || "").toUpperCase();
-				if (nameU === "CIDMAP" || nameU === "META") {
-					skipping = true;
-					continue;
-				}
-				skipping = false;
-				out.push(line);
-				continue;
-			}
-			if (skipping) continue;
-			out.push(line);
-		}
-		while (out.length && out[out.length - 1].trim() === "") out.pop();
-		return out.join("\n") + (out.length ? "\n" : "");
-	} catch (_) { return text || ""; }
-}
-function buildHashTextFromEditorAndMeta() {
-	const base = stripNonEditorSections(ta.value || "");
-	const meta = (window.__metaCidMap || []).map(({ hex, url }) => `cid:sha256-${hex}:${url}`);
-	return meta.length ? `${base}\n# _CidMap\n${meta.join("\n")}\n` : base;
-}
-
-// Proactively cache images referenced in the hidden CidMap (so they exist in IDB
-// before first render / during loader animation). Does not rely on editor text.
-async function preloadFromMetaCidMap(entries) {
-	try {
-		const list = Array.isArray(entries) ? entries : [];
-		if (!list.length) return;
-		for (const { hex, url } of list) {
-			try {
-				if (!hex || !url) continue;
-				const have = await getImage(hex);
-				if (have) continue;
-				const { blob, mime } = await fetchBlobViaLink(url);
-				const { hex: got, bytesLen } = await sha256HexOfBlob(blob);
-				if ((got || "").toLowerCase() !== (hex || "").toLowerCase()) {
-					console.warn("[cidmap] SHA-256 mismatch; skipping", { expected: hex, got });
-					continue;
-				}
-				const { thumb, tw, th, w, h } = await makeThumb(blob);
-				const rec = { id: got, blob, mime, bytes: bytesLen, w, h, addedAt: Date.now(), lastUsed: 0, thumb, tw, th };
-				await putImage(rec);
-			} catch (e) {
-				console.warn("[cidmap] prefetch failed for", hex, e);
-			}
-		}
-	} catch (e) { console.warn("[cidmap] preloadFromMetaCidMap failed:", e); }
 }
 
 const app = document.getElementById("app");
@@ -169,9 +100,9 @@ function renderFromRoot(root) {
 }
 
 // ===== Initial boot: capture source → render once =====
-const initialRoot = document.querySelector("CharacterSheet");
-const initialInner = initialRoot ? initialRoot.innerHTML : "";
-if (initialRoot) ensureTalentDeltas(initialRoot);
+const sourceRoot = document.querySelector("CharacterSheet");
+const initialInner = sourceRoot ? sourceRoot.innerHTML : "";
+if (sourceRoot) ensureTalentDeltas(sourceRoot);
 // Prepare blob URL lifecycle (first render)
 window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
 window.__cidUrlMap = new Map();
@@ -207,7 +138,7 @@ window.printDecodedHash = async function () {
 	}
 };
 
-// Parse editor → XML → render; on success, update the hash.
+// Parse editor → update DOM (content only) → render → update hash from DOM.
 function doRenderFromEditor() {
 	let xmlInner = "";
 	try {
@@ -217,18 +148,18 @@ function doRenderFromEditor() {
 		return false;
 	}
 	try {
-		const root = document.createElement("CharacterSheet");
-		root.innerHTML = xmlInner;
-		ensureTalentDeltas(root); // keep deltas in sync with user edits before we render
-		// Append temporarily so all existing code that queries document still works
-		// (it will be removed by renderFromRoot)
-		document.body.appendChild(root);
+		// Apply new content into the persistent DOM root (preserve <CidMap>/<Meta>)
+		applyHashPayloadToDom(sourceRoot, ta.value);
+		ensureTalentDeltas(sourceRoot);
+		// Render from a clone so the source stays in DOM
+		const root = sourceRoot.cloneNode(true);
+		document.body.appendChild(root); // renderFromRoot expects an attached node and will remove it
 		// Prep URL cleanup: snapshot current and reset for this render
 		window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
 		window.__cidUrlMap = new Map();
 		renderFromRoot(root);
-		// Only on successful render do we persist to hash (editor + hidden meta)
-		updateHashFromEditor(buildHashTextFromEditorAndMeta());
+		// Only on successful render do we persist to hash (from DOM)
+		updateHashFromEditor(domToHashText(sourceRoot));
 		// Sync preview scroll only when user explicitly navigated (not while typing)
 		try {
 			if (window.__wantsSync) {
@@ -506,55 +437,31 @@ document.addEventListener("selectionchange", () => {
 	if (document.activeElement === ta && __allowCaretSync && window.__wantsSync) syncScrollToCaret();
 });
 
-// React to external hash changes: if decodes, replace editor content and re-render.
+// React to external hash changes: decode → apply to DOM → editor text from DOM → preload → render
 window.addEventListener("hashchange", () => {
-	const rawFull = (location.hash || "").replace(/^#/, "");
-	if (!rawFull) {
-		// Empty hash → do nothing (leave current editor/render as-is)
-		return;
-	}
-	if (/^z:/.test(rawFull)) {
-		if (compressionAvailable()) {
-			(async () => {
-				try {
-					const text = await inflateFromBase64Url(rawFull.slice(2));
-					// Populate hidden meta + strip meta from editor
-					window.__metaCidMap = parseCidMapEntries(text);
-					ta.value = stripNonEditorSections(text);
-					setEditorCaretToStart();
-					__allowCaretSync = true; // user-triggered navigation: allow scroll sync
-					// Ensure local CIDs directly from hidden meta (editor does not contain cidmap)
-					try {
-						await preloadFromMetaCidMap(window.__metaCidMap);
-					} catch (_) {}
-					doRenderFromEditor();
-				} catch (e) {
-					console.warn("[hash] hashchange inflate failed; ignoring.", e);
-				}
-			})();
-		} else {
-			console.warn("[hash] Compressed hashchange but CompressionStream unsupported; ignoring.");
-		}
-		return;
-	}
-	const decoded = fromBase64UrlUtf8(rawFull);
-	if (decoded == null) {
-		console.warn("[hash] hashchange with malformed hash; ignoring.");
-		return;
-	}
-	// Populate hidden meta + strip meta from editor
-	try {
-		window.__metaCidMap = parseCidMapEntries(decoded);
-	} catch (_) {
-		window.__metaCidMap = [];
-	}
-	ta.value = stripNonEditorSections(decoded);
-	__allowCaretSync = true; // user-triggered navigation: allow scroll sync
-	// Ensure local CIDs directly from hidden meta
-	try {
-		preloadFromMetaCidMap(window.__metaCidMap).then(() => {}).catch(() => {});
-	} catch (_) {}
-	doRenderFromEditor();
+	(async () => {
+		const text = await __decodeCurrentHash();
+		if (text == null) return; // malformed/empty → keep current state
+		applyHashPayloadToDom(sourceRoot, text);
+		// Recompute editor view from DOM (no CidMap/Meta)
+		try {
+			ta.value = xmlToCustomMarkdown(sourceRoot);
+			setEditorCaretToStart();
+			__allowCaretSync = true;
+		} catch (_) {}
+		// Preload images from DOM <CidMap>
+		try {
+			const cidText = readCidMapText(sourceRoot);
+			await preloadCidmapFromText(cidText);
+		} catch (_) {}
+		// Render from DOM clone
+		const clone = sourceRoot.cloneNode(true);
+		document.body.appendChild(clone);
+		// Prep URL cleanup: snapshot current and reset for this render
+		window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
+		window.__cidUrlMap = new Map();
+		renderFromRoot(clone);
+	})();
 });
 
 // ===== Images tab: storage + UI (MVP) =====================================
@@ -670,19 +577,23 @@ function ensureAddDialog() {
 }
 function appendCidMapLine(hex, url) {
 	try {
-		// Maintain in-memory canonical cidmap instead of touching editor
-		const arr = Array.isArray(window.__metaCidMap) ? window.__metaCidMap : (window.__metaCidMap = []);
 		const h = String(hex || "").toLowerCase();
 		const u = String(url || "");
 		if (!/^[0-9a-f]{64}$/.test(h) || !/^https:\/\//i.test(u)) return;
-		const ix = arr.findIndex((e) => e.hex === h);
-		if (ix === -1) {
-			arr.push({ hex: h, url: u });
-		} else {
-			arr[ix] = { hex: h, url: u };
+		// Read current DOM <CidMap> verbatim
+		const text = readCidMapText(sourceRoot);
+		const lines = String(text || "").replace(/\r/g, "").split("\n").filter(Boolean);
+		// de-dup by hex, upsert
+		const map = new Map();
+		for (const l of lines) {
+			const m = l.match(/^\s*cid:sha256-([0-9a-f]{64})\s*:(https:\/\/\S+)\s*$/i);
+			if (m) map.set(m[1].toLowerCase(), `cid:sha256-${m[1].toLowerCase()}:${m[2]}`);
 		}
-		// Persist new hash; editor text is unchanged
-		updateHashFromEditor(buildHashTextFromEditorAndMeta());
+		map.set(h, `cid:sha256-${h}:${u}`);
+		const next = Array.from(map.values()).join("\n");
+		// Write back into DOM, then update hash from DOM
+		writeCidMapText(sourceRoot, next);
+		updateHashFromEditor(domToHashText(sourceRoot));
 	} catch (e) {
 		console.warn("[images] appendCidMapLine failed:", e);
 	}
@@ -909,23 +820,36 @@ ta.addEventListener("input", () => {
 	} catch (_) {}
 
 	if (textFromHash != null) {
-		// Use hash text → pull meta into memory, strip from editor, ensure local CIDs, then render
-		try {
-			window.__metaCidMap = parseCidMapEntries(textFromHash);
-		} catch (_) {
-			window.__metaCidMap = [];
-		}
-		ta.value = stripNonEditorSections(textFromHash);
+		// Apply payload into DOM; editor derives from DOM (no cidmap/meta)
+		applyHashPayloadToDom(sourceRoot, textFromHash);
+		ta.value = xmlToCustomMarkdown(sourceRoot);
 		setEditorCaretToStart();
-		// Preload images directly from hidden meta (editor no longer contains cidmap)
+		// Preload images from DOM <CidMap>
 		try {
-			await preloadFromMetaCidMap(window.__metaCidMap);
+			const cidText = readCidMapText(sourceRoot);
+			await preloadCidmapFromText(cidText);
 		} catch (_) {}
-		doRenderFromEditor();
+		// Render from DOM clone
+		const clone = sourceRoot.cloneNode(true);
+		document.body.appendChild(clone);
+		// Prep URL cleanup: snapshot current and reset for this render
+		window.__oldCidUrlMapForCleanup = window.__cidUrlMap ? new Map(window.__cidUrlMap) : null;
+		window.__cidUrlMap = new Map();
+		renderFromRoot(clone);
 	} else {
-		// No hash → current editor text was seeded from embedded XML
-		await preloadCidmapFromText(ta.value);
-		renderFromRoot(initialRoot);
+		// No hash → seed editor from embedded DOM and preload cidmap from DOM
+		try {
+			ta.value = xmlToCustomMarkdown(sourceRoot);
+			setEditorCaretToStart();
+		} catch (_) {}
+		await (async () => {
+			const cidText = readCidMapText(sourceRoot);
+			await preloadCidmapFromText(cidText);
+		})();
+		// Render from DOM clone
+		const clone = sourceRoot.cloneNode(true);
+		document.body.appendChild(clone);
+		renderFromRoot(clone);
 	}
 })();
 

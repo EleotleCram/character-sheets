@@ -1,4 +1,4 @@
-// ===== Custom Syntax (XML ↔︎ fenced `markdown`) ============================
+// ===== Custom Syntax (XML ↔︎ fenced `markdown`) + DOM/hash helpers =========
 // FORMAT SUMMARY (as specified, without fencing)
 // 1) Section headers: <Tag> → "# Tag" ; "<Weapons notitle>" → "# _Weapons"
 // 2) Field/value:     <Species>Droid</Species> → "Species: Droid"
@@ -63,13 +63,61 @@ function xmlEscape(s) {
 	);
 }
 
+// ----- DOM helpers for <CidMap> / <Meta> (verbatim) ------------------------
+export function ensureCidMap(rootEl) {
+	if (!rootEl) return null;
+	let el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "CIDMAP");
+	if (!el) {
+		el = document.createElement("CidMap");
+		rootEl.appendChild(el);
+	}
+	return el;
+}
+export function ensureMeta(rootEl) {
+	if (!rootEl) return null;
+	let el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "META");
+	if (!el) {
+		el = document.createElement("Meta");
+		rootEl.appendChild(el);
+	}
+	return el;
+}
+export function readCidMapText(rootEl) {
+	try {
+		const el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "CIDMAP");
+		return el ? (el.textContent || "").replace(/\r/g, "") : "";
+	} catch (_) {
+		return "";
+	}
+}
+export function writeCidMapText(rootEl, text) {
+	const el = ensureCidMap(rootEl);
+	if (!el) return;
+	// verbatim write
+	el.textContent = String(text || "").replace(/\r/g, "");
+}
+export function readMetaText(rootEl) {
+	try {
+		const el = Array.from(rootEl.children).find((c) => c.tagName.toUpperCase() === "META");
+		return el ? (el.textContent || "").replace(/\r/g, "") : "";
+	} catch (_) {
+		return "";
+	}
+}
+export function writeMetaText(rootEl, text) {
+	const el = ensureMeta(rootEl);
+	if (!el) return;
+	el.textContent = String(text || "").replace(/\r/g, "");
+}
+
 // Turn a <CharacterSheet> element into fenced custom markdown per rules.
 export function xmlToCustomMarkdown(rootEl) {
 	if (!rootEl) return "";
 	const out = [];
         [...rootEl.children].forEach((secEl) => {
-                // Never expose Meta in the editor
-                if (secEl.tagName.toUpperCase() === "META") return;
+                // Never expose Meta or CidMap in the editor
+                const tU = secEl.tagName.toUpperCase();
+                if (tU === "META" || tU === "CIDMAP") return;
 		const tagU = secEl.tagName.toUpperCase();
 		const tagCase = caseOfSection(tagU);
 		const notitle = secEl.hasAttribute("notitle");
@@ -143,7 +191,7 @@ export function customMarkdownToXml(fencedText) {
 
 	const sections = [];
 	let current = null;
-        let ignore = false; // ignore sections like _CidMap / Meta
+        let ignore = false; // ignore sections like _CidMap / _Meta
 	function pushCurrent() {
                 if (!current) return;
                 if (ignore) {
@@ -257,4 +305,106 @@ export function customMarkdownToXml(fencedText) {
 	}
 	pushCurrent();
 	return sections.join("\n\n");
+}
+
+// ----- Hash payload ⇄ DOM (centralized) -----------------------------------
+function splitHashPayload(fullText) {
+	const src = String(fullText || "").replace(/\r/g, "");
+	const lines = src.split("\n");
+	let bodyLines = [];
+	let cidLines = null;
+	let metaLines = null;
+	let cur = [];
+	let mode = "body";
+	function flush() {
+		if (mode === "body") bodyLines = cur.slice();
+		if (mode === "cid") cidLines = cur.slice();
+		if (mode === "meta") metaLines = cur.slice();
+		cur = [];
+	}
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		const h = line.match(/^#\s+(_)?([A-Za-z][A-Za-z0-9_-]*)\s*$/);
+		if (h) {
+			const nameU = (h[2] || "").toUpperCase();
+			if (nameU === "CIDMAP") {
+				flush();
+				mode = "cid";
+				continue;
+			}
+			if (nameU === "META") {
+				flush();
+				mode = "meta";
+				continue;
+			}
+		}
+		cur.push(line);
+	}
+	flush();
+	// Trim trailing blank lines in blocks (verbatim content otherwise)
+	function trimTrailingEmpty(arr) {
+		if (!arr) return arr;
+		let a = arr.slice();
+		while (a.length && a[a.length - 1].trim() === "") a.pop();
+		return a;
+	}
+	return {
+		body: (bodyLines || []).join("\n").replace(/\n+$/, ""),
+		cidmap: ((trimTrailingEmpty(cidLines) || []).join("\n")),
+		meta: ((trimTrailingEmpty(metaLines) || []).join("\n")),
+	};
+}
+
+function replaceContentSections(rootEl, newInnerXml) {
+	// Remove all children except <CidMap> and <Meta>, then append parsed content
+	const keep = [];
+	for (const c of Array.from(rootEl.children)) {
+		const t = c.tagName.toUpperCase();
+		if (t === "CIDMAP" || t === "META") {
+			keep.push(c);
+		}
+	}
+	// Clear all
+	while (rootEl.firstChild) rootEl.removeChild(rootEl.firstChild);
+	// Append parsed content
+	const tmp = document.createElement("div");
+	tmp.innerHTML = String(newInnerXml || "");
+	for (const n of Array.from(tmp.childNodes)) {
+		if (n.nodeType === 1 /* element */) rootEl.appendChild(n);
+	}
+	// Re-append kept nodes at the end
+	for (const k of keep) rootEl.appendChild(k);
+}
+
+// Apply a full hash payload (editor body + optional _CidMap + optional _Meta) into DOM.
+export function applyHashPayloadToDom(rootEl, fullText) {
+	if (!rootEl) return;
+	const { body, cidmap, meta } = splitHashPayload(fullText);
+	// 1) Convert editor body → XML and replace content sections
+	const inner = customMarkdownToXml(body);
+	replaceContentSections(rootEl, inner);
+	// 2) CidMap verbatim (preserve if missing in hash)
+	if (cidmap != null && cidmap !== "") {
+		writeCidMapText(rootEl, cidmap);
+	}
+	// 3) Meta verbatim (preserve if missing in hash)
+	if (meta != null && meta !== "") {
+		writeMetaText(rootEl, meta);
+	}
+}
+
+// Build legacy hash text from DOM.
+export function domToHashText(rootEl) {
+	if (!rootEl) return "";
+	const body = xmlToCustomMarkdown(rootEl);
+	let out = body.replace(/\n+$/, "\n");
+	const cid = readCidMapText(rootEl).replace(/\n+$/, "");
+	if (cid && cid.trim() !== "") {
+		out += (out.endsWith("\n") ? "" : "\n") + `# _CidMap\n${cid}\n`;
+	}
+	const meta = readMetaText(rootEl).replace(/\n+$/, "");
+	if (meta && meta.trim() !== "") {
+		out += (out.endsWith("\n") ? "" : "\n") + `# _Meta\n${meta}\n`;
+	}
+	return out;
 }
