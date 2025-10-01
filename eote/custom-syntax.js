@@ -408,3 +408,149 @@ export function domToHashText(rootEl) {
 	}
 	return out;
 }
+
+// ----- Minimal DOM patcher (editor body → in-place DOM updates) -----------
+function isSpecialTagU(tagU) {
+	return tagU === "CIDMAP" || tagU === "META";
+}
+function kvSectionByTagU(tagU) {
+	return KV_SECTIONS.has(tagU);
+}
+function findSectionByTag(rootEl, tagU) {
+	const kids = Array.from(rootEl.children);
+	for (const el of kids) {
+		const tU = el.tagName.toUpperCase();
+		if (isSpecialTagU(tU)) continue;
+		if (tU === tagU) return el;
+	}
+	return null;
+}
+function childrenSectionsNoSpecial(container) {
+	return Array.from(container.children).filter(
+		(el) => !isSpecialTagU(el.tagName.toUpperCase())
+	);
+}
+function sameText(a, b) {
+	return String(a ?? "") === String(b ?? "");
+}
+function setAttrNotitle(el, on) {
+	if (on) {
+		if (!el.hasAttribute("notitle")) el.setAttribute("notitle", "");
+	} else {
+		if (el.hasAttribute("notitle")) el.removeAttribute("notitle");
+	}
+}
+function updateKvSection(oldEl, newEl, secU) {
+	// Build maps by TAG for children (direct element children only)
+	const oldMap = new Map();
+	Array.from(oldEl.children).forEach((c) => oldMap.set(c.tagName.toUpperCase(), c));
+	const newKids = Array.from(newEl.children);
+	const seen = new Set();
+	// Update/create in new order
+	for (const nk of newKids) {
+		const kU = nk.tagName.toUpperCase();
+		seen.add(kU);
+		const ok = oldMap.get(kU);
+		if (ok) {
+			// Update text only if changed
+			const oldT = ok.textContent;
+			const newT = nk.textContent;
+			if (!sameText(oldT, newT)) ok.textContent = newT;
+		} else {
+			// Create new child
+			const created = document.createElement(nk.tagName);
+			created.textContent = nk.textContent || "";
+			oldEl.appendChild(created);
+		}
+	}
+	// Remove any stale keys not present in new
+	for (const [kU, ok] of oldMap.entries()) {
+		if (!seen.has(kU)) {
+			oldEl.removeChild(ok);
+		}
+	}
+}
+function updateFreeformSection(oldEl, newEl) {
+	// Freeform sections keep only textContent (verbatim)
+	const oldT = (oldEl.textContent || "").replace(/\r/g, "");
+	const newT = (newEl.textContent || "").replace(/\r/g, "");
+	if (!sameText(oldT, newT)) {
+		oldEl.textContent = newT;
+	}
+}
+function detachSpecial(rootEl) {
+	let cid = null, meta = null;
+	for (const c of Array.from(rootEl.children)) {
+		const tU = c.tagName.toUpperCase();
+		if (tU === "CIDMAP") cid = c;
+		if (tU === "META") meta = c;
+	}
+	return { cid, meta };
+}
+function clearNonSpecial(rootEl) {
+	for (const c of Array.from(rootEl.children)) {
+		const tU = c.tagName.toUpperCase();
+		if (isSpecialTagU(tU)) continue;
+		rootEl.removeChild(c);
+	}
+}
+
+// Patch only content sections in-place (preserves <CidMap>/<Meta> and their text).
+export function patchDomFromEditorBody(rootEl, editorBodyText) {
+	if (!rootEl) return;
+	// Parse new editor body into XML fragment
+	const inner = customMarkdownToXml(String(editorBodyText || ""));
+	const tmp = document.createElement("div");
+	tmp.innerHTML = inner;
+	// Build desired new order (ignore any accidental special tags in parsed tree)
+	const desired = childrenSectionsNoSpecial(tmp);
+	// Reconcile per-section
+	const reordered = [];
+	for (const newSec of desired) {
+		const secU = newSec.tagName.toUpperCase();
+		const existing = findSectionByTag(rootEl, secU);
+		let target = existing;
+		if (!target) {
+			target = document.createElement(newSec.tagName);
+		}
+		// notitle attr
+		setAttrNotitle(target, newSec.hasAttribute("notitle"));
+		// KV vs freeform
+		if (kvSectionByTagU(secU)) {
+			updateKvSection(target, newSec, secU);
+		} else {
+			updateFreeformSection(target, newSec);
+		}
+		reordered.push(target);
+	}
+	// Remove any old sections not present anymore
+	const keepSet = new Set(reordered);
+	for (const old of childrenSectionsNoSpecial(rootEl)) {
+		if (!keepSet.has(old)) {
+			rootEl.removeChild(old);
+		}
+	}
+	// Re-append in desired order just if ordering differs
+	const { cid, meta } = detachSpecial(rootEl);
+	// If order already matches, skip churn
+	let orderDiffers = false;
+	{
+		const current = childrenSectionsNoSpecial(rootEl);
+		if (current.length !== reordered.length) {
+			orderDiffers = true;
+		} else {
+			for (let i = 0; i < current.length; i++) {
+				if (current[i] !== reordered[i]) {
+					orderDiffers = true;
+					break;
+				}
+			}
+		}
+	}
+	if (orderDiffers) {
+		clearNonSpecial(rootEl);
+		for (const el of reordered) rootEl.appendChild(el);
+		if (cid) rootEl.appendChild(cid);
+		if (meta) rootEl.appendChild(meta);
+	}
+}

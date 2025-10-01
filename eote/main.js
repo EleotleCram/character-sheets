@@ -4,6 +4,7 @@ import {
 	caseOfSection,
 	xmlToCustomMarkdown,
 	customMarkdownToXml,
+	patchDomFromEditorBody,
 	ensureCidMap,
 	readCidMapText,
 	applyHashPayloadToDom,
@@ -148,8 +149,9 @@ function doRenderFromEditor() {
 		return false;
 	}
 	try {
-		// Apply new content into the persistent DOM root (preserve <CidMap>/<Meta>)
-		applyHashPayloadToDom(sourceRoot, ta.value);
+		// Apply new content minimally into the persistent DOM root
+		// (preserve <CidMap>/<Meta>, update only changed nodes/attributes/text)
+		patchDomFromEditorBody(sourceRoot, ta.value);
 		ensureTalentDeltas(sourceRoot);
 		// Render from a clone so the source stays in DOM
 		const root = sourceRoot.cloneNode(true);
