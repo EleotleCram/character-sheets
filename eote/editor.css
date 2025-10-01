@@ -1,9 +1,9 @@
 /* --- Inline Editor (screen-only) --- */
-:root { --editor-tab-width: 34px; }
+:root { --side-tab-width: 34px; }
 .side-tab{
   position: absolute;
   top: 8mm;                /* keeps clear of page chrome */
-  left: calc(-1 * var(--editor-tab-width));
+  left: calc(-1 * var(--side-tab-width));
   z-index: 10001;
   background: var(--panel);
   color: var(--ink);
@@ -16,7 +16,7 @@
   /* vertical label */
   writing-mode: vertical-rl;
   user-select: none;
-  width: var(--editor-tab-width);
+  width: var(--side-tab-width);
   box-sizing: border-box;
   text-align: center;
 }
