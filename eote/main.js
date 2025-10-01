@@ -18,6 +18,7 @@ import { ensureTalentDeltas } from "./derived-deltas.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
 import { initImagesTab } from "./images-tab.js";
+import { initShareTab } from "./share-tab.js";
 
 // (pruned unused helpers)
 
@@ -180,6 +181,7 @@ const wrap = document.querySelector(".wrap");
 const newBtn = document.getElementById("newTab");
 const helpBtn = document.getElementById("helpTab");
 const printBtn = document.getElementById("printTab");
+const shareBtn = document.getElementById("shareTab");
 const imagesBtn = document.getElementById("imagesTab");
 const ta = document.getElementById("editorText");
 const helpPane = document.getElementById("helpContent");
@@ -187,7 +189,7 @@ const helpPane = document.getElementById("helpContent");
 // Stack side tabs vertically: Edit → New → Help (no gaps), responsive to size/font
 function positionSideTabs() {
 	try {
-		const all = [tab, newBtn, imagesBtn, helpBtn, printBtn].filter(Boolean);
+		const all = [tab, newBtn, imagesBtn, helpBtn, printBtn, shareBtn].filter(Boolean);
 		if (!all.length) return;
 		const baseTop = tab.offsetTop || 0;
 		const left = getComputedStyle(tab).left;
@@ -352,6 +354,9 @@ if (imagesBtn) {
 	imagesBtn.addEventListener("click", () => imagesApi.toggle());
 	positionSideTabs();
 }
+// Share → open dialog with minimized link + copy
+const shareApi = initShareTab({ ta, sourceRoot });
+if (shareBtn) shareBtn.addEventListener("click", () => shareApi.open());
 // Print → open native print dialog
 if (printBtn) {
 	printBtn.addEventListener("click", () => {
