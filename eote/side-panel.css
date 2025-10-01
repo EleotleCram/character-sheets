@@ -87,7 +87,7 @@ body.panel-open::-webkit-scrollbar{
   overflow-wrap: anywhere;        /* avoid horizontal scrollbars */
 }
 
-/* Help pane (shares the editor panel; toggled vs textarea) */
+/* Help pane (shares the side panel; toggled vs textarea) */
 .help-pane{
   position:absolute;
   inset: 0;
@@ -105,7 +105,7 @@ body.panel-open::-webkit-scrollbar{
 .help-pane p{ margin: 6px 0; }
 .help-pane code{ font-family: "Liberation Mono V1", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 90%; }
 .help-pane ul{ margin: 6px 0 8px 1.25em; }
-/* Don’t print editor chrome */
+/* Don’t print side panel chrome */
 @media print{
   .side-tab, .side-panel{ display:none !important; }
 }
