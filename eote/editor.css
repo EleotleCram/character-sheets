@@ -34,7 +34,7 @@
   border-right: calc(0.30mm * var(--ui-scale)) solid var(--line);
 }
 
-.editor-panel{
+.side-panel{
   position: fixed;
   top: 0;
   /* allow tabs to "peek" outside the panel; inner panes handle their own scroll */
@@ -66,7 +66,7 @@ body.panel-open::-webkit-scrollbar{
     scrollbar-width: none;
   }
 }
-.editor-panel.open{ transform: translateX(0); }
+.side-panel.open{ transform: translateX(0); }
 
 .editor-header{ display:none; }
 
@@ -107,5 +107,5 @@ body.panel-open::-webkit-scrollbar{
 .help-pane ul{ margin: 6px 0 8px 1.25em; }
 /* Don’t print editor chrome */
 @media print{
-  .editor-tab, .editor-panel{ display:none !important; }
+  .editor-tab, .side-panel{ display:none !important; }
 }
