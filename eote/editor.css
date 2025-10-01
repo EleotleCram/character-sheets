@@ -1,6 +1,6 @@
 /* --- Inline Editor (screen-only) --- */
 :root { --editor-tab-width: 34px; }
-.editor-tab{
+.side-tab{
   position: absolute;
   top: 8mm;                /* keeps clear of page chrome */
   left: calc(-1 * var(--editor-tab-width));
@@ -20,17 +20,17 @@
   box-sizing: border-box;
   text-align: center;
 }
-.editor-tab span{
+.side-tab span{
   transform: rotate(180deg);
 }
-.editor-tab.active{
+.side-tab.active{
   z-index: 10003;
 }
-.editor-tab.active span{
+.side-tab.active span{
   font-weight: 700;
   font-family:"DejaVu Sans Bold V1","DejaVu Sans V1",sans-serif;
 }
-.editor-tab:not(.active){
+.side-tab:not(.active){
   border-right: calc(0.30mm * var(--ui-scale)) solid var(--line);
 }
 
@@ -107,5 +107,5 @@ body.panel-open::-webkit-scrollbar{
 .help-pane ul{ margin: 6px 0 8px 1.25em; }
 /* Don’t print editor chrome */
 @media print{
-  .editor-tab, .side-panel{ display:none !important; }
+  .side-tab, .side-panel{ display:none !important; }
 }
