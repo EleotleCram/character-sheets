@@ -149,12 +149,23 @@ function doRenderFromEditor() {
 		// (preserve <CidMap>/<Meta>, update only changed nodes/attributes/text)
 		patchDomFromEditorBody(sourceRoot, ta.value);
 		const td = ensureTalentDeltas(sourceRoot);
-		// If base changes required programmatic XML rewrites of Derived totals,
-		// mirror them back into the editor text without reinterpreting as user edits.
-		if (td && td.changedDom) {
+		// Mirror editor ONLY when base changes caused programmatic Derived rewrites.
+		if (td && td.changedFromBase) {
+			const selStart = (() => { try { return ta.selectionStart; } catch(_) { return 0; } })() ?? 0;
+			const selEnd = (() => { try { return ta.selectionEnd; } catch(_) { return selStart; } })() ?? selStart;
+			const prevScrollTop = (() => { try { return ta.scrollTop; } catch(_) { return 0; } })() ?? 0;
 			window.__suspendEditorInput = true;
 			try {
-				ta.value = xmlToCustomMarkdown(sourceRoot);
+				const newText = xmlToCustomMarkdown(sourceRoot);
+				ta.value = newText;
+				// Restore caret and scroll to where the user left them.
+				try {
+					const clamp = (n) => Math.max(0, Math.min(newText.length, n | 0));
+					const a = clamp(selStart);
+					const b = clamp(selEnd);
+					ta.setSelectionRange(a, b);
+					ta.scrollTop = prevScrollTop;
+				} catch (_) {}
 			} finally {
 				window.__suspendEditorInput = false;
 			}

@@ -99,19 +99,25 @@ export function ensureTalentDeltas(root) {
 		window.__lastBases.brawn !== brawn || window.__lastBases.armorSoak !== armorSoak;
 
 	let changedDom = false;
+	let baseDomWrite = false;
+	let userDomWrite = false;
 
 	// Wounds
 	if (userEditedWounds) {
 		window.__talentDeltas.wound = Math.max(0, xmlWounds - woundsBase);
 		const desired = woundsBase + (window.__talentDeltas.wound || 0);
 		if (xmlWounds !== desired) {
-			changedDom = setDerivedInt(root, "Wounds", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Wounds", desired);
+			changedDom = wrote || changedDom;
+			userDomWrite = wrote || userDomWrite;
 			xmlWounds = desired;
 		}
 	} else if (baseChangedWounds) {
 		const desired = woundsBase + (window.__talentDeltas.wound || 0);
 		if (xmlWounds !== desired) {
-			changedDom = setDerivedInt(root, "Wounds", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Wounds", desired);
+			changedDom = wrote || changedDom;
+			baseDomWrite = wrote || baseDomWrite;
 			xmlWounds = desired;
 		}
 	}
@@ -121,13 +127,17 @@ export function ensureTalentDeltas(root) {
 		window.__talentDeltas.strain = Math.max(0, xmlStrain - strainBase);
 		const desired = strainBase + (window.__talentDeltas.strain || 0);
 		if (xmlStrain !== desired) {
-			changedDom = setDerivedInt(root, "Strain", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Strain", desired);
+			changedDom = wrote || changedDom;
+			userDomWrite = wrote || userDomWrite;
 			xmlStrain = desired;
 		}
 	} else if (baseChangedStrain) {
 		const desired = strainBase + (window.__talentDeltas.strain || 0);
 		if (xmlStrain !== desired) {
-			changedDom = setDerivedInt(root, "Strain", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Strain", desired);
+			changedDom = wrote || changedDom;
+			baseDomWrite = wrote || baseDomWrite;
 			xmlStrain = desired;
 		}
 	}
@@ -137,13 +147,17 @@ export function ensureTalentDeltas(root) {
 		window.__talentDeltas.soak = Math.max(0, xmlSoak - soakBase);
 		const desired = soakBase + (window.__talentDeltas.soak || 0);
 		if (xmlSoak !== desired) {
-			changedDom = setDerivedInt(root, "Soak", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Soak", desired);
+			changedDom = wrote || changedDom;
+			userDomWrite = wrote || userDomWrite;
 			xmlSoak = desired;
 		}
 	} else if (baseChangedSoak) {
 		const desired = soakBase + (window.__talentDeltas.soak || 0);
 		if (xmlSoak !== desired) {
-			changedDom = setDerivedInt(root, "Soak", desired) || changedDom;
+			const wrote = setDerivedInt(root, "Soak", desired);
+			changedDom = wrote || changedDom;
+			baseDomWrite = wrote || baseDomWrite;
 			xmlSoak = desired;
 		}
 	}
@@ -151,5 +165,5 @@ export function ensureTalentDeltas(root) {
 	// Update snapshots AFTER any programmatic DOM writebacks
 	window.__lastXmlTotals = { wounds: xmlWounds, strain: xmlStrain, soak: xmlSoak };
 	window.__lastBases = { brawn, willpower, armorSoak };
-	return { changedDom };
+	return { changedDom, changedFromBase: !!baseDomWrite, changedFromUser: !!userDomWrite };
 }
