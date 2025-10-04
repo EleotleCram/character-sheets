@@ -1,0 +1,33 @@
+/* Mobile guard: Only affects screen on devices whose primary input is touch.
+   Avoids 'any-*' so touch-enabled desktops are not matched. */
+@media screen and (hover: none) and (pointer: coarse) {
+  /* Reset */
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  /* Hide all regular content */
+  body > * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  /* Replace with a clear, accessible message */
+  body::before {
+    content: "This page is not supported on mobile.\A\APlease open it in a desktop browser (Chrome or Edge).";
+    display: block !important;
+    visibility: visible !important;
+    position: fixed !important;
+    top: 0; right: 0; bottom: 0; left: 0;
+    margin: 0 !important;
+    padding: 2rem !important;
+    box-sizing: border-box !important;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif !important;
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+    text-align: center !important;
+    white-space: pre-wrap !important;
+  }
+}
+
