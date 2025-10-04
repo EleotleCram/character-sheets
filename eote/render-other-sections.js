@@ -127,11 +127,20 @@ export function renderHeader(el, opts = {}) {
 			imgWrap.innerHTML = html;
 			sec.appendChild(imgWrap);
 
-			// Bottom-center brand (does not affect pagination height)
-			const brand = document.createElement("img");
-			brand.className = "cover-brand";
-			brand.src = "images/SWEotE.png";
-			brand.alt = "Star Wars: Edge of the Empire";
+			// Bottom-center brand (singleton reused across renders to avoid flash)
+			let brand = window.__coverBrandImg;
+			if (!brand || brand.tagName !== "IMG") {
+				brand = new Image();
+				brand.className = "cover-brand";
+				brand.src = "images/SWEotE.png";
+				brand.alt = "Star Wars: Edge of the Empire";
+				// Prefer eager decode so first appearance is crisp
+				try { brand.loading = "eager"; } catch (_) {}
+				try { brand.decoding = "sync"; } catch (_) {}
+				try { if (brand.decode) brand.decode().catch(() => {}); } catch (_) {}
+				window.__coverBrandImg = brand;
+			}
+			// Appending moves the same element; no re-create → no flicker
 			sec.appendChild(brand);
 
 			app.appendChild(sec);
