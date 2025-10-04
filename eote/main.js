@@ -14,7 +14,7 @@ import {
 	hydrateImages,
 	preloadCidmapFromText
 } from "./images-core.js";
-import { ensureTalentDeltas } from "./derived-deltas.js";
+import { ensureTalentDeltas, resetTalentDeltas } from "./derived-deltas.js";
 import { currentEditorSectionName, scrollRenderedSectionIntoView } from "./caret-sync.js";
 import { __decodeCurrentHash, updateHashFromEditor } from "./url-hash.js";
 import { initImagesTab } from "./images-tab.js";
@@ -148,7 +148,28 @@ function doRenderFromEditor() {
 		// Apply new content minimally into the persistent DOM root
 		// (preserve <CidMap>/<Meta>, update only changed nodes/attributes/text)
 		patchDomFromEditorBody(sourceRoot, ta.value);
-		ensureTalentDeltas(sourceRoot);
+		const td = ensureTalentDeltas(sourceRoot);
+		// Mirror editor ONLY when base changes caused programmatic Derived rewrites.
+		if (td && td.changedFromBase) {
+			const selStart = (() => { try { return ta.selectionStart; } catch(_) { return 0; } })() ?? 0;
+			const selEnd = (() => { try { return ta.selectionEnd; } catch(_) { return selStart; } })() ?? selStart;
+			const prevScrollTop = (() => { try { return ta.scrollTop; } catch(_) { return 0; } })() ?? 0;
+			window.__suspendEditorInput = true;
+			try {
+				const newText = xmlToCustomMarkdown(sourceRoot);
+				ta.value = newText;
+				// Restore caret and scroll to where the user left them.
+				try {
+					const clamp = (n) => Math.max(0, Math.min(newText.length, n | 0));
+					const a = clamp(selStart);
+					const b = clamp(selEnd);
+					ta.setSelectionRange(a, b);
+					ta.scrollTop = prevScrollTop;
+				} catch (_) {}
+			} finally {
+				window.__suspendEditorInput = false;
+			}
+		}
 		// Render from a clone so the source stays in DOM
 		const root = sourceRoot.cloneNode(true);
 		document.body.appendChild(root); // renderFromRoot expects an attached node and will remove it
@@ -185,6 +206,8 @@ const shareBtn = document.getElementById("shareTab");
 const imagesBtn = document.getElementById("imagesTab");
 const ta = document.getElementById("editorText");
 const helpPane = document.getElementById("helpContent");
+// Guard to suppress treating programmatic editor updates as user edits
+window.__suspendEditorInput = false;
 
 // Stack side tabs vertically: Edit → New → Help (no gaps), responsive to size/font
 function positionSideTabs() {
@@ -385,7 +408,10 @@ function scheduleRender() {
 		doRenderFromEditor();
 	});
 }
-ta.addEventListener("input", scheduleRender);
+ta.addEventListener("input", () => {
+	if (window.__suspendEditorInput) return;
+	scheduleRender();
+});
 
 // Scroll sync on caret moves (non-input): clicks, arrows, selections.
 ta.addEventListener("click", () => {
@@ -405,6 +431,7 @@ ta.addEventListener("keyup", (ev) => {
 // Mark user intent on input and then render (which triggers sync internally).
 ta.addEventListener("input", () => {
 	// typing should NOT trigger preview scroll sync
+	if (window.__suspendEditorInput) return;
 	scheduleRender();
 });
 document.addEventListener("selectionchange", () => {
@@ -417,6 +444,9 @@ window.addEventListener("hashchange", () => {
 		const text = await __decodeCurrentHash();
 		if (text == null) return; // malformed/empty → keep current state
 		applyHashPayloadToDom(sourceRoot, text);
+		// After applying hash, re-infer talent deltas from DOM before first render
+		resetTalentDeltas();
+		ensureTalentDeltas(sourceRoot);
 		// Recompute editor view from DOM (no CidMap/Meta)
 		try {
 			ta.value = xmlToCustomMarkdown(sourceRoot);
@@ -451,6 +481,9 @@ window.addEventListener("hashchange", () => {
 	if (textFromHash != null) {
 		// Apply payload into DOM; editor derives from DOM (no cidmap/meta)
 		applyHashPayloadToDom(sourceRoot, textFromHash);
+		// Infer talent deltas from DOM immediately after applying hash
+		resetTalentDeltas();
+		ensureTalentDeltas(sourceRoot);
 		ta.value = xmlToCustomMarkdown(sourceRoot);
 		setEditorCaretToStart();
 		// Preload images from DOM <CidMap>
@@ -468,6 +501,8 @@ window.addEventListener("hashchange", () => {
 	} else {
 		// No hash → seed editor from embedded DOM and preload cidmap from DOM
 		try {
+			// Ensure deltas are inferred from embedded DOM before initial editor seed
+			ensureTalentDeltas(sourceRoot);
 			ta.value = xmlToCustomMarkdown(sourceRoot);
 			setEditorCaretToStart();
 		} catch (_) {}
