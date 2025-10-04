@@ -127,6 +127,13 @@ export function renderHeader(el, opts = {}) {
 			imgWrap.innerHTML = html;
 			sec.appendChild(imgWrap);
 
+			// Bottom-center brand (does not affect pagination height)
+			const brand = document.createElement("img");
+			brand.className = "cover-brand";
+			brand.src = "images/SWEotE.png";
+			brand.alt = "Star Wars: Edge of the Empire";
+			sec.appendChild(brand);
+
 			app.appendChild(sec);
 			hydrateInlineDice(sec, hydrateImages); // also hydrates images
 		} catch (_) {}

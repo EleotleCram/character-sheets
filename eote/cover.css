@@ -1,6 +1,7 @@
 /* --- Cover page --- */
 .cover-page{
   /* Occupy exactly one printable page block so pagination isolates it */
+  position: relative;
   height: var(--printable-height);
   box-sizing: border-box;
   display:flex;
@@ -26,4 +27,17 @@
 .cover-image img{
   border-radius: 8px;
   border: 1px solid #c7c7c7;
+}
+
+/* Bottom-center brand on cover pages; does not affect layout height */
+.cover-brand{
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 30mm;             /* keep inside printable area */
+  width: 30mm;             /* requested size */
+  height: auto;            /* keep aspect ratio */
+  max-width: 30mm;
+  object-fit: contain;
+  pointer-events: none;    /* purely decorative */
 }
